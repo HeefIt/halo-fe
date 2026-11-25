@@ -3,271 +3,268 @@
     <Header />
 
     <main class="detail-main">
-      <div class="detail-layout">
-        <section class="detail-column">
-          <div class="back-row">
-            <button type="button" class="back-btn" @click="goBack()">{{ backLabel }}</button>
+      <div class="back-row">
+        <RouterLink to="/community" class="back-btn">
+          <span aria-hidden="true">←</span>
+          返回圈子社区
+        </RouterLink>
+      </div>
+
+      <article v-if="momentDetail" class="moment-shell" aria-label="动态正文">
+        <div class="moment-head">
+          <button type="button" class="author-link" :aria-label="getAuthorProfileLabel(momentDetail.author)" @click="goToUser(momentDetail.author?.userId)">
+            <img v-if="momentDetail.author?.avatar" :src="momentDetail.author.avatar" alt="" class="avatar-image" />
+            <span v-else class="avatar-fallback">{{ getAuthorInitial(momentDetail.author) }}</span>
+          </button>
+
+          <div class="moment-meta">
+            <div class="moment-title-row">
+              <button type="button" class="author-name" @click="goToUser(momentDetail.author?.userId)">
+                {{ momentDetail.author?.nickName || '未知用户' }}
+              </button>
+              <span class="circle-badge">
+                <span class="circle-badge__visual" :class="{ 'is-image': isCircleImage(momentDetail.circleIcon) }">
+                  <img
+                    v-if="isCircleImage(momentDetail.circleIcon)"
+                    :src="momentDetail.circleIcon"
+                    :alt="momentDetail.circleName || '圈子'"
+                    class="circle-badge__image"
+                  />
+                  <span v-else class="circle-badge__emoji">{{ getCircleVisualText(momentDetail.circleIcon, momentDetail.circleName) }}</span>
+                </span>
+                <span class="circle-badge__label">{{ momentDetail.circleName || '默认圈子' }}</span>
+              </span>
+            </div>
+            <div class="moment-subline">
+              <span>@{{ momentDetail.author?.userName || 'unknown' }}</span>
+              <span>{{ formatTime(momentDetail.createdTime) }}</span>
+            </div>
           </div>
 
-          <article v-if="momentDetail" class="moment-shell">
-            <div class="moment-head">
-              <button type="button" class="author-link" @click="goToUser(momentDetail.author?.userId)">
-                <img v-if="momentDetail.author?.avatar" :src="momentDetail.author.avatar" :alt="momentDetail.author?.nickName" class="avatar-image" />
-                <span v-else class="avatar-fallback">{{ getAuthorInitial(momentDetail.author) }}</span>
-              </button>
+          <button
+            v-if="momentDetail.ownedByCurrentUser"
+            type="button"
+            class="ghost-btn"
+            @click="handleDeleteMoment"
+          >
+            删除动态
+          </button>
+        </div>
 
-              <div class="moment-meta">
-                <div class="moment-title-row">
-                  <button type="button" class="author-name" @click="goToUser(momentDetail.author?.userId)">
-                    {{ momentDetail.author?.nickName || '未知用户' }}
-                  </button>
-                  <span class="circle-badge">
-                    <span class="circle-badge__visual" :class="{ 'is-image': isCircleImage(momentDetail.circleIcon) }">
-                      <img
-                        v-if="isCircleImage(momentDetail.circleIcon)"
-                        :src="momentDetail.circleIcon"
-                        :alt="momentDetail.circleName || '圈子'"
-                        class="circle-badge__image"
-                      />
-                      <span v-else class="circle-badge__emoji">{{ getCircleVisualText(momentDetail.circleIcon, momentDetail.circleName) }}</span>
-                    </span>
-                    <span class="circle-badge__label">{{ momentDetail.circleName || '默认圈子' }}</span>
-                  </span>
-                </div>
-                <div class="moment-subline">
-                  <span>@{{ momentDetail.author?.userName || 'unknown' }}</span>
-                  <span>{{ formatTime(momentDetail.createdTime) }}</span>
-                </div>
-              </div>
+        <div class="moment-body">
+          <p class="moment-content">{{ momentDetail.content || '分享了一张图片' }}</p>
+          <div v-if="momentDetail.pictures?.length" class="moment-grid" :class="`count-${Math.min(momentDetail.pictures.length, 4)}`">
+            <button
+              v-for="(picture, index) in momentDetail.pictures"
+              :key="`${momentDetail.id}-${index}`"
+              type="button"
+              class="picture-trigger"
+              :aria-label="`查看第 ${index + 1} 张动态图片`"
+              @click="openImagePreview(momentDetail.pictures, index)"
+            >
+              <img :src="picture" alt="" class="moment-grid__image" />
+            </button>
+          </div>
+        </div>
+      </article>
 
+      <section v-if="momentDetail" class="comment-panel" aria-labelledby="comment-heading">
+        <div class="panel-head">
+          <h2 id="comment-heading">评论区</h2>
+          <span class="comment-count">{{ commentList.length }} 条主评论</span>
+        </div>
+
+        <form class="comment-composer" @submit.prevent="submitComment">
+          <div v-if="replyTarget" id="comment-reply-target" class="composer-reply">
+            <span>回复 <strong>{{ replyTarget.author?.nickName || replyTarget.author?.userName || '用户' }}</strong></span>
+            <button type="button" class="text-action" :disabled="composerBusy" @click="cancelReply">取消回复</button>
+          </div>
+
+          <textarea
+            id="comment-input"
+            ref="commentInputRef"
+            v-model="commentForm.content"
+            class="composer-input"
+            rows="3"
+            maxlength="1000"
+            aria-label="评论内容"
+            :aria-describedby="replyTarget ? 'comment-reply-target' : undefined"
+            :readonly="submittingComment"
+            placeholder="写下你的评论…"
+          ></textarea>
+
+          <div v-if="commentForm.pictures.length" class="upload-grid">
+            <div v-for="(picture, index) in commentForm.pictures" :key="`${picture}-${index}`" class="upload-card">
+              <img :src="picture" alt="已添加的评论图片" />
               <button
-                v-if="momentDetail.ownedByCurrentUser"
                 type="button"
-                class="ghost-btn"
-                @click="handleDeleteMoment"
-              >
-                删除动态
+                class="upload-remove"
+                :aria-label="`移除第 ${index + 1} 张图片`"
+                :disabled="composerBusy"
+                @click="removeCommentPicture(index)"
+              >×</button>
+            </div>
+          </div>
+
+          <div class="composer-foot">
+            <div class="composer-actions">
+              <button type="button" class="secondary-btn" :disabled="composerBusy || commentForm.pictures.length >= 6" @click="pickCommentImages">
+                {{ uploadingImage ? '上传中…' : '添加图片' }}
               </button>
+              <span class="composer-count">{{ commentForm.content.length }}/1000</span>
             </div>
+            <button type="submit" class="primary-btn" :disabled="composerBusy || !hasCommentDraft">
+              {{ submittingComment ? '提交中…' : (replyTarget ? '发送回复' : '发表评论') }}
+            </button>
+          </div>
+        </form>
 
-            <div class="moment-body">
-              <p class="moment-content">{{ momentDetail.content || '分享了一张图片' }}</p>
-              <div v-if="momentDetail.pictures?.length" class="moment-grid" :class="`count-${Math.min(momentDetail.pictures.length, 4)}`">
-                <img
-                  v-for="(picture, index) in momentDetail.pictures"
-                  :key="`${momentDetail.id}-${index}`"
-                  :src="picture"
-                  :alt="`${momentDetail.author?.nickName || '用户'} 的动态图片`"
-                  class="moment-grid__image"
-                />
-              </div>
-            </div>
-
-            <div class="moment-foot">
-              <span>{{ commentList.length }} 条讨论</span>
-              <span>点击头像可进入用户详情</span>
-            </div>
-          </article>
-
-          <section class="comment-composer">
-            <div class="composer-head">
-              <div class="composer-copy">
-                <strong>{{ replyTarget ? `回复 ${replyTarget.author?.nickName || replyTarget.author?.userName || '用户'}` : '参与讨论' }}</strong>
-                <span>{{ replyTarget ? '你的回复会挂在对应讨论下面' : '欢迎继续分享观点、吐槽或补充' }}</span>
-              </div>
-              <button v-if="replyTarget" type="button" class="ghost-btn" @click="clearReplyTarget">取消回复</button>
-            </div>
-
-            <textarea
-              v-model.trim="commentForm.content"
-              class="composer-input"
-              rows="4"
-              maxlength="1000"
-              placeholder="说点什么吧，也可以上传表情包或截图。"
-            ></textarea>
-
-            <div v-if="commentForm.pictures.length" class="upload-grid">
-              <div v-for="(picture, index) in commentForm.pictures" :key="`${picture}-${index}`" class="upload-card">
-                <img :src="picture" alt="comment" />
-                <button type="button" class="upload-remove" @click="removeCommentPicture(index)">×</button>
-              </div>
-            </div>
-
-            <div class="composer-foot">
-              <div class="composer-actions">
-                <button type="button" class="secondary-btn" :disabled="uploadingImage" @click="pickCommentImages">
-                  {{ uploadingImage ? '上传中...' : '添加图片/表情包' }}
-                </button>
-                <span class="composer-count">{{ commentForm.content.length }}/1000</span>
-              </div>
-              <button type="button" class="primary-btn" :disabled="submittingComment" @click="submitComment">
-                {{ submittingComment ? '提交中...' : (replyTarget ? '回复' : '发表评论') }}
+        <div v-if="commentList.length" class="comment-stream">
+          <article v-for="comment in commentList" :key="comment.id" class="comment-card">
+            <div class="comment-head">
+              <button type="button" class="author-link" :aria-label="getAuthorProfileLabel(comment.author)" @click="goToUser(comment.author?.userId)">
+                <img v-if="comment.author?.avatar" :src="comment.author.avatar" alt="" class="avatar-image avatar-image--small" />
+                <span v-else class="avatar-fallback avatar-fallback--small">{{ getAuthorInitial(comment.author) }}</span>
               </button>
-            </div>
-          </section>
 
-          <section class="comment-panel">
-            <div class="panel-head">
-              <h2>讨论区</h2>
-              <span>{{ commentList.length }} 条</span>
-            </div>
-
-            <div v-if="loading" class="empty-state">讨论内容加载中...</div>
-
-            <div v-else-if="commentList.length" class="comment-stream">
-              <article v-for="comment in commentList" :key="comment.id" class="comment-card">
-                <div class="comment-head">
-                  <button type="button" class="author-link" @click="goToUser(comment.author?.userId)">
-                    <img v-if="comment.author?.avatar" :src="comment.author.avatar" :alt="comment.author?.nickName" class="avatar-image avatar-image--small" />
-                    <span v-else class="avatar-fallback avatar-fallback--small">{{ getAuthorInitial(comment.author) }}</span>
+              <div class="comment-main">
+                <div class="comment-main__top">
+                  <button type="button" class="author-name" @click="goToUser(comment.author?.userId)">
+                    {{ comment.author?.nickName || '未知用户' }}
                   </button>
-
-                  <div class="comment-main">
-                    <div class="comment-main__top">
-                      <button type="button" class="author-name" @click="goToUser(comment.author?.userId)">
-                        {{ comment.author?.nickName || '未知用户' }}
-                      </button>
-                      <span class="comment-time">{{ formatTime(comment.createdTime) }}</span>
-                    </div>
-                    <p class="comment-content">{{ comment.content || '发了一张图' }}</p>
-                    <div v-if="comment.pictures?.length" class="comment-grid">
-                      <img
-                        v-for="(picture, pictureIndex) in comment.pictures"
-                        :key="`${comment.id}-${pictureIndex}`"
-                        :src="picture"
-                        alt="comment"
-                        class="comment-grid__image"
-                      />
-                    </div>
-                    <div class="comment-actions">
-                      <button type="button" class="text-action" @click="setReplyTarget(comment)">回复</button>
-                      <button
-                        v-if="comment.ownedByCurrentUser"
-                        type="button"
-                        class="text-action text-action--danger"
-                        @click="handleDeleteComment(comment)"
-                      >
-                        删除
-                      </button>
-                    </div>
-                  </div>
+                  <span class="comment-time">{{ formatTime(comment.createdTime) }}</span>
                 </div>
+                <p v-if="comment.content" class="comment-content">{{ comment.content }}</p>
+                <div v-if="comment.pictures?.length" class="comment-grid">
+                  <button
+                    v-for="(picture, pictureIndex) in comment.pictures"
+                    :key="`${comment.id}-${pictureIndex}`"
+                    type="button"
+                    class="picture-trigger"
+                    :aria-label="`查看第 ${pictureIndex + 1} 张评论图片`"
+                    @click="openImagePreview(comment.pictures, pictureIndex)"
+                  >
+                    <img :src="picture" alt="" class="comment-grid__image" loading="lazy" />
+                  </button>
+                </div>
+                <div class="comment-actions">
+                  <button
+                    type="button"
+                    class="text-action"
+                    :class="{ 'is-selected': replyTarget?.id === comment.id }"
+                    :disabled="composerBusy"
+                    aria-controls="comment-input"
+                    @click="setReplyTarget(comment)"
+                  >回复</button>
+                  <button
+                    v-if="comment.ownedByCurrentUser"
+                    type="button"
+                    class="text-action text-action--danger"
+                    @click="handleDeleteComment(comment)"
+                  >
+                    删除
+                  </button>
+                </div>
+              </div>
+            </div>
 
-                <div v-if="comment.replies?.length" class="reply-stream">
-                  <article v-for="reply in comment.replies" :key="reply.id" class="reply-card">
-                    <button type="button" class="author-link" @click="goToUser(reply.author?.userId)">
-                      <img v-if="reply.author?.avatar" :src="reply.author.avatar" :alt="reply.author?.nickName" class="avatar-image avatar-image--tiny" />
-                      <span v-else class="avatar-fallback avatar-fallback--tiny">{{ getAuthorInitial(reply.author) }}</span>
+            <div v-if="comment.replies?.length" class="reply-stream">
+              <article v-for="reply in comment.replies" :key="reply.id" class="reply-card">
+                <button type="button" class="author-link" :aria-label="getAuthorProfileLabel(reply.author)" @click="goToUser(reply.author?.userId)">
+                  <img v-if="reply.author?.avatar" :src="reply.author.avatar" alt="" class="avatar-image avatar-image--tiny" />
+                  <span v-else class="avatar-fallback avatar-fallback--tiny">{{ getAuthorInitial(reply.author) }}</span>
+                </button>
+
+                <div class="reply-main">
+                  <div class="reply-top">
+                    <button type="button" class="author-name" @click="goToUser(reply.author?.userId)">
+                      {{ reply.author?.nickName || '未知用户' }}
                     </button>
-
-                    <div class="reply-main">
-                      <div class="reply-top">
-                        <button type="button" class="author-name" @click="goToUser(reply.author?.userId)">
-                          {{ reply.author?.nickName || '未知用户' }}
-                        </button>
-                        <span v-if="reply.replyToAuthor" class="reply-target">
-                          回复 {{ reply.replyToAuthor.nickName || reply.replyToAuthor.userName }}
-                        </span>
-                        <span class="comment-time">{{ formatTime(reply.createdTime) }}</span>
-                      </div>
-                      <p class="comment-content">{{ reply.content || '发了一张图' }}</p>
-                      <div v-if="reply.pictures?.length" class="comment-grid">
-                        <img
-                          v-for="(picture, pictureIndex) in reply.pictures"
-                          :key="`${reply.id}-${pictureIndex}`"
-                          :src="picture"
-                          alt="reply"
-                          class="comment-grid__image"
-                        />
-                      </div>
-                      <div class="comment-actions">
-                        <button type="button" class="text-action" @click="setReplyTarget(reply, comment)">回复</button>
-                        <button
-                          v-if="reply.ownedByCurrentUser"
-                          type="button"
-                          class="text-action text-action--danger"
-                          @click="handleDeleteComment(reply)"
-                        >
-                          删除
-                        </button>
-                      </div>
-                    </div>
-                  </article>
+                    <span v-if="reply.replyToAuthor" class="reply-target">
+                      回复 {{ reply.replyToAuthor.nickName || reply.replyToAuthor.userName }}
+                    </span>
+                    <span class="comment-time">{{ formatTime(reply.createdTime) }}</span>
+                  </div>
+                  <p v-if="reply.content" class="comment-content">{{ reply.content }}</p>
+                  <div v-if="reply.pictures?.length" class="comment-grid">
+                    <button
+                      v-for="(picture, pictureIndex) in reply.pictures"
+                      :key="`${reply.id}-${pictureIndex}`"
+                      type="button"
+                      class="picture-trigger"
+                      :aria-label="`查看第 ${pictureIndex + 1} 张回复图片`"
+                      @click="openImagePreview(reply.pictures, pictureIndex)"
+                    >
+                      <img :src="picture" alt="" class="comment-grid__image" loading="lazy" />
+                    </button>
+                  </div>
+                  <div class="comment-actions">
+                    <button
+                      type="button"
+                      class="text-action"
+                      :class="{ 'is-selected': replyTarget?.id === reply.id }"
+                      :disabled="composerBusy"
+                      aria-controls="comment-input"
+                      @click="setReplyTarget(reply, comment)"
+                    >回复</button>
+                    <button
+                      v-if="reply.ownedByCurrentUser"
+                      type="button"
+                      class="text-action text-action--danger"
+                      @click="handleDeleteComment(reply)"
+                    >
+                      删除
+                    </button>
+                  </div>
                 </div>
               </article>
             </div>
+          </article>
+        </div>
 
-            <div v-else class="empty-state">
-              <strong>还没有评论</strong>
-              <span>不如你先开个头，给这条动态添点热度。</span>
-            </div>
-          </section>
-        </section>
+        <p v-else class="empty-state">还没有评论，写下第一条吧。</p>
+      </section>
 
-        <aside class="side-column">
-          <section class="info-panel">
-            <div class="panel-head">
-              <h3>作者卡片</h3>
-            </div>
-            <div v-if="momentDetail?.author" class="author-panel">
-              <button type="button" class="author-panel__link" @click="goToUser(momentDetail.author.userId)">
-                <img v-if="momentDetail.author.avatar" :src="momentDetail.author.avatar" :alt="momentDetail.author.nickName" class="author-panel__avatar" />
-                <span v-else class="author-panel__avatar author-panel__avatar--fallback">
-                  {{ getAuthorInitial(momentDetail.author) }}
-                </span>
-              </button>
-              <strong>{{ momentDetail.author.nickName || momentDetail.author.userName }}</strong>
-              <span>@{{ momentDetail.author.userName }}</span>
-              <p>{{ momentDetail.author.introduce || '这个用户还没有填写个人简介。' }}</p>
-            </div>
-          </section>
-
-          <section class="info-panel">
-            <div class="panel-head">
-              <h3>讨论说明</h3>
-            </div>
-            <div class="tips-list">
-              <div class="tip-item">
-                <strong>点头像查看资料</strong>
-                <span>讨论过程中可以快速跳到对方主页了解背景。</span>
-              </div>
-              <div class="tip-item">
-                <strong>回复会挂到主评论下面</strong>
-                <span>这样楼层不会无限嵌套，阅读体验更稳定。</span>
-              </div>
-              <div class="tip-item">
-                <strong>支持图片和表情包</strong>
-                <span>评论区也能发梗图、截图和补充资料。</span>
-              </div>
-            </div>
-          </section>
-        </aside>
+      <p v-else-if="loading" class="detail-state" role="status">正在加载动态…</p>
+      <div v-else class="detail-state" role="status">
+        <p>{{ detailError || '暂无动态详情' }}</p>
+        <button type="button" class="secondary-btn" @click="loadMomentDetail()">重新加载</button>
       </div>
     </main>
+
+    <el-image-viewer
+      v-if="imagePreview"
+      :url-list="imagePreview.pictures"
+      :initial-index="imagePreview.index"
+      teleported
+      hide-on-click-modal
+      @close="imagePreview = null"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElLoading, ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import Header from '@/layouts/AppHeader.vue'
 import { useThemeStore } from '@/stores/modules/theme'
 import { shareApi } from '@/api/modules/share'
 import { fileApi } from '@/api/modules/file'
-import { useSmartBack } from '@/composables/useSmartBack'
 
 const route = useRoute()
 const router = useRouter()
 const themeStore = useThemeStore()
-const { backLabel, goBack } = useSmartBack(route, router, { fallback: '/community' })
 
 const loading = ref(false)
+const detailError = ref('')
 const submittingComment = ref(false)
 const uploadingImage = ref(false)
 const momentDetail = ref(null)
 const commentList = ref([])
 const replyTarget = ref(null)
+const commentInputRef = ref(null)
+const imagePreview = ref(null)
 
 const commentForm = reactive({
   content: '',
@@ -275,11 +272,15 @@ const commentForm = reactive({
 })
 
 const momentId = computed(() => route.params.id)
+const composerBusy = computed(() => submittingComment.value || uploadingImage.value)
+const hasCommentDraft = computed(() => Boolean(commentForm.content.trim() || commentForm.pictures.length))
 
 const resetMomentDetailState = () => {
   momentDetail.value = null
+  detailError.value = ''
   commentList.value = []
   replyTarget.value = null
+  imagePreview.value = null
   commentForm.content = ''
   commentForm.pictures = []
 }
@@ -307,33 +308,38 @@ const getCircleVisualText = (icon, circleName) => {
 }
 
 const loadMomentDetail = async () => {
-  if (!momentId.value) {
-    ElMessage.error('动态 ID 不存在')
-    resetMomentDetailState()
-    router.replace('/community')
-    return
-  }
+  const requestedId = momentId.value
+  if (!requestedId) return
 
   loading.value = true
+  detailError.value = ''
   try {
-    const response = await shareApi.getMomentDetail(momentId.value)
-    if (response?.code !== 200) {
+    const response = await shareApi.getMomentDetail(requestedId)
+    if (requestedId !== momentId.value) return
+    if (response?.success === false || response?.code !== 200 || !response.data) {
       throw new Error(response?.message || '获取动态详情失败')
     }
 
     momentDetail.value = response.data
-    commentList.value = response.data?.comments || []
+    commentList.value = response.data.comments || []
   } catch (error) {
-    resetMomentDetailState()
+    if (requestedId !== momentId.value) return
     console.error('获取动态详情失败:', error)
     if (isMomentUnavailableError(error)) {
+      resetMomentDetailState()
       ElMessage.warning('这条动态已删除或暂时不可见')
       router.replace('/community')
       return
     }
-    ElMessage.error(error.message || '获取动态详情失败')
+    if (momentDetail.value) {
+      ElMessage.error('评论列表刷新失败，请稍后刷新页面')
+    } else {
+      detailError.value = error.message || '获取动态详情失败'
+    }
   } finally {
-    loading.value = false
+    if (requestedId === momentId.value) {
+      loading.value = false
+    }
   }
 }
 
@@ -345,7 +351,7 @@ const pickCommentImages = () => {
 
   input.onchange = async (event) => {
     const files = Array.from(event.target.files || [])
-    if (!files.length) return
+    if (!files.length || composerBusy.value) return
 
     if (commentForm.pictures.length + files.length > 6) {
       ElMessage.warning('单条评论最多上传 6 张图片')
@@ -358,11 +364,6 @@ const pickCommentImages = () => {
       return
     }
 
-    const loadingInstance = ElLoading.service({
-      lock: true,
-      text: '图片上传中...',
-      background: 'rgba(15, 23, 42, 0.24)'
-    })
     uploadingImage.value = true
 
     try {
@@ -382,7 +383,6 @@ const pickCommentImages = () => {
       ElMessage.error(error.message || '评论图片上传失败')
     } finally {
       uploadingImage.value = false
-      loadingInstance.close()
     }
   }
 
@@ -393,42 +393,57 @@ const removeCommentPicture = (index) => {
   commentForm.pictures.splice(index, 1)
 }
 
+const focusCommentInput = async () => {
+  await nextTick()
+  const input = commentInputRef.value
+  if (!input) return
+
+  input.form?.scrollIntoView({ block: 'nearest' })
+  input.focus({ preventScroll: true })
+}
+
 const setReplyTarget = (comment, rootComment = null) => {
   replyTarget.value = {
     id: comment.id,
     parentId: rootComment?.id || comment.parentId || 0,
     author: comment.author
   }
+  focusCommentInput()
 }
 
-const clearReplyTarget = () => {
+const cancelReply = () => {
   replyTarget.value = null
+  focusCommentInput()
+}
+
+const openImagePreview = (pictures, index) => {
+  imagePreview.value = { pictures, index }
 }
 
 const submitComment = async () => {
-  if (!commentForm.content && !commentForm.pictures.length) {
-    ElMessage.warning('请输入评论内容或上传图片')
-    return
-  }
+  if (composerBusy.value || !hasCommentDraft.value) return
 
+  const submittedMomentId = momentId.value
+  const target = replyTarget.value
   submittingComment.value = true
   try {
     const response = await shareApi.addComment({
-      momentId: momentId.value,
-      parentId: replyTarget.value ? (replyTarget.value.parentId || replyTarget.value.id) : 0,
-      replyId: replyTarget.value ? replyTarget.value.id : 0,
-      content: commentForm.content,
+      momentId: submittedMomentId,
+      parentId: target ? (target.parentId || target.id) : 0,
+      replyId: target ? target.id : 0,
+      content: commentForm.content.trim(),
       pictures: commentForm.pictures
     })
 
-    if (response?.code !== 200) {
+    if (response?.success === false || response?.code !== 200) {
       throw new Error(response?.message || '评论失败')
     }
+    if (submittedMomentId !== momentId.value) return
 
-    ElMessage.success(replyTarget.value ? '回复成功' : '评论成功')
+    ElMessage.success(target ? '回复成功' : '评论成功')
     commentForm.content = ''
     commentForm.pictures = []
-    clearReplyTarget()
+    replyTarget.value = null
     await loadMomentDetail()
   } catch (error) {
     console.error('提交评论失败:', error)
@@ -451,6 +466,9 @@ const handleDeleteComment = async (comment) => {
       throw new Error(response?.message || '删除失败')
     }
 
+    if (replyTarget.value && (replyTarget.value.id === comment.id || replyTarget.value.parentId === comment.id)) {
+      replyTarget.value = null
+    }
     ElMessage.success('评论已删除')
     await loadMomentDetail()
   } catch (error) {
@@ -499,74 +517,84 @@ const getAuthorInitial = (author) => {
   return (author?.nickName || author?.userName || 'U').charAt(0).toUpperCase()
 }
 
+const getAuthorProfileLabel = (author) => {
+  return `查看 ${author?.nickName || author?.userName || '用户'} 的资料`
+}
+
 const formatTime = (value) => {
-  if (!value) return '刚刚'
-  const time = new Date(value).getTime()
-  const diff = Date.now() - time
-  if (diff < 60 * 1000) return '刚刚'
-  if (diff < 60 * 60 * 1000) return `${Math.floor(diff / (60 * 1000))} 分钟前`
-  if (diff < 24 * 60 * 60 * 1000) return `${Math.floor(diff / (60 * 60 * 1000))} 小时前`
-  return new Date(value).toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
+  if (value == null || value === '') return '—'
+
+  const timestamp = typeof value === 'string'
+    ? value.trim().replace(/^(\d{4}-\d{2}-\d{2})\s+(?=\d{2}:\d{2})/, '$1T')
+    : value
+  const date = new Date(timestamp)
+  const time = date.getTime()
+  if (Number.isNaN(time)) return '—'
+
+  const minuteMs = 60 * 1000
+  const hourMs = 60 * minuteMs
+  const dayMs = 24 * hourMs
+  const age = Date.now() - time
+  if (age >= 0) {
+    if (age < minuteMs) return '刚刚'
+    if (age < hourMs) return `${Math.floor(age / minuteMs)} 分钟前`
+    if (age < dayMs) return `${Math.floor(age / hourMs)} 小时前`
+    if (age < 7 * dayMs) return `${Math.floor(age / dayMs)} 天前`
+  }
+
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hour = String(date.getHours()).padStart(2, '0')
+  const minute = String(date.getMinutes()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day} ${hour}:${minute}`
 }
 
 watch(momentId, () => {
+  resetMomentDetailState()
   loadMomentDetail()
 }, { immediate: true })
 </script>
 
 <style scoped>
 .community-detail-page {
-  --detail-bg: #f4f6fb;
-  --detail-surface: rgba(255, 255, 255, 0.92);
-  --detail-surface-strong: #ffffff;
-  --detail-surface-muted: #eef2f7;
-  --detail-border: rgba(15, 23, 42, 0.08);
-  --detail-text: #0f172a;
-  --detail-text-soft: #475569;
-  --detail-text-faint: #64748b;
-  --detail-accent: #0f766e;
-  --detail-accent-soft: rgba(15, 118, 110, 0.1);
+  --detail-bg: #f3f6fa;
+  --detail-surface: #fff;
+  --detail-muted: #f8fafc;
+  --detail-line: #dce4ee;
+  --detail-text: #172033;
+  --detail-subtle: #667085;
+  --detail-accent: #ef6f61;
+  --detail-accent-text: #ae4036;
+  --detail-action: #b44339;
+  --detail-action-hover: #98372f;
+  --detail-on-action: #fff;
+  --detail-accent-soft: color-mix(in srgb, var(--detail-accent) 9%, var(--detail-surface));
+  --detail-radius: 6px;
+  --detail-header-height: 68px;
+  --detail-inset: clamp(14px, 3vw, 26px);
   min-height: 100vh;
-  background:
-    radial-gradient(circle at top left, rgba(15, 118, 110, 0.08), transparent 26%),
-    radial-gradient(circle at top right, rgba(59, 130, 246, 0.08), transparent 28%),
-    var(--detail-bg);
+  background: var(--detail-bg);
   color: var(--detail-text);
 }
 
 .community-detail-page.is-dark {
-  --detail-bg: #09111f;
-  --detail-surface: rgba(15, 23, 42, 0.92);
-  --detail-surface-strong: #101a2d;
-  --detail-surface-muted: #162338;
-  --detail-border: rgba(148, 163, 184, 0.14);
-  --detail-text: #e2e8f0;
-  --detail-text-soft: #cbd5e1;
-  --detail-text-faint: #94a3b8;
-  --detail-accent: #2dd4bf;
-  --detail-accent-soft: rgba(45, 212, 191, 0.12);
+  --detail-bg: #0d1728;
+  --detail-surface: #14233a;
+  --detail-muted: #182942;
+  --detail-line: rgba(178, 197, 226, 0.2);
+  --detail-text: #f6f8fc;
+  --detail-subtle: #aebcd0;
+  --detail-accent: #ff8c7d;
+  --detail-accent-text: #ffad9f;
+  --detail-action: #ff8c7d;
+  --detail-action-hover: #ffad9f;
+  --detail-on-action: #301713;
 }
 
 .detail-main {
-  max-width: 1320px;
+  width: min(960px, calc(100% - 32px));
   margin: 0 auto;
-  padding: 18px 20px 28px;
-}
-
-.detail-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.18fr) 300px;
-  gap: 18px;
-}
-
-.detail-column,
-.side-column {
-  min-width: 0;
+  padding: calc(var(--detail-header-height) + 18px) 0 48px;
 }
 
 .back-row {
@@ -575,43 +603,35 @@ watch(momentId, () => {
 
 .back-btn,
 .primary-btn,
-.secondary-btn,
-.ghost-btn,
-.author-link,
-.author-name,
-.text-action {
-  font: inherit;
-}
-
-.back-btn,
-.primary-btn,
-.secondary-btn,
-.ghost-btn {
-  border-radius: 12px;
-  cursor: pointer;
-}
-
-.back-btn {
-  border: 1px solid var(--detail-border);
-  background: transparent;
-  color: var(--detail-text);
-  padding: 10px 14px;
-}
-
-.moment-shell,
-.comment-composer,
-.comment-panel,
-.info-panel {
-  border: 1px solid var(--detail-border);
+.secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 6px 13px;
+  border: 1px solid var(--detail-line);
+  border-radius: var(--detail-radius);
   background: var(--detail-surface);
-  backdrop-filter: blur(18px);
-  border-radius: 20px;
+  color: var(--detail-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.back-btn:hover,
+.secondary-btn:hover:not(:disabled) {
+  border-color: var(--detail-accent);
+  background: var(--detail-accent-soft);
+  color: var(--detail-accent-text);
 }
 
 .moment-shell,
-.comment-composer,
-.comment-panel {
-  padding: 20px;
+.comment-panel,
+.detail-state {
+  padding: var(--detail-inset);
+  border: 1px solid var(--detail-line);
+  border-radius: 8px;
+  background: var(--detail-surface);
 }
 
 .moment-shell {
@@ -620,15 +640,10 @@ watch(momentId, () => {
 
 .moment-head,
 .comment-head,
-.reply-card,
-.composer-foot,
-.panel-head {
+.reply-card {
   display: flex;
   align-items: flex-start;
-}
-
-.moment-head {
-  gap: 14px;
+  gap: 12px;
 }
 
 .moment-meta,
@@ -639,37 +654,36 @@ watch(momentId, () => {
 }
 
 .author-link {
-  border: 0;
-  background: transparent;
+  flex: 0 0 auto;
   padding: 0;
+  border-radius: var(--detail-radius);
+  line-height: 1;
 }
 
 .avatar-image,
 .avatar-fallback {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--detail-radius);
   object-fit: cover;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--detail-surface-muted);
+  background: var(--detail-muted);
   color: var(--detail-text);
   font-weight: 700;
 }
 
 .avatar-image--small,
 .avatar-fallback--small {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
 }
 
 .avatar-image--tiny,
 .avatar-fallback--tiny {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
 }
 
 .moment-title-row,
@@ -677,50 +691,62 @@ watch(momentId, () => {
 .comment-main__top,
 .reply-top {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 3px 9px;
+  overflow-wrap: anywhere;
+}
+
+.moment-subline {
+  margin-top: 3px;
 }
 
 .moment-subline,
 .comment-time,
 .reply-target,
-.moment-foot {
-  color: var(--detail-text-faint);
-  font-size: 13px;
+.comment-count,
+.composer-count {
+  color: var(--detail-subtle);
+  font-size: 12px;
 }
 
 .author-name {
-  border: 0;
-  background: transparent;
+  min-width: 0;
   padding: 0;
-  font-weight: 700;
   color: var(--detail-text);
-  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.author-name:hover {
+  color: var(--detail-accent-text);
 }
 
 .circle-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 6px;
+  border-radius: 4px;
   background: var(--detail-accent-soft);
-  color: var(--detail-accent);
+  color: var(--detail-accent-text);
   font-size: 12px;
-  max-width: min(100%, 220px);
+  font-weight: 600;
 }
 
 .circle-badge__visual {
-  width: 22px;
-  height: 22px;
+  display: grid;
+  width: 19px;
+  height: 19px;
   flex-shrink: 0;
-  border-radius: 999px;
+  place-items: center;
   overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--detail-surface-muted);
+  border-radius: 4px;
+  background: var(--detail-surface);
 }
 
 .circle-badge__image {
@@ -729,113 +755,163 @@ watch(momentId, () => {
   object-fit: cover;
 }
 
-.circle-badge__emoji {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--detail-text);
-}
-
 .circle-badge__label {
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .ghost-btn {
-  margin-left: auto;
-  border: 0;
-  background: transparent;
-  color: var(--detail-text-faint);
-  padding: 6px 0;
+  flex-shrink: 0;
+  padding: 4px 0;
+  color: var(--detail-subtle);
+  font-size: 12px;
 }
 
 .moment-body {
-  margin: 18px 0 16px;
+  margin-top: 16px;
 }
 
 .moment-content,
 .comment-content {
   margin: 0;
-  line-height: 1.9;
+  line-height: 1.7;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .moment-grid {
-  margin-top: 14px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px;
+  margin-top: 14px;
 }
 
 .moment-grid.count-1 {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 560px);
 }
 
-.moment-grid__image,
-.comment-grid__image {
-  width: 100%;
-  border-radius: 16px;
-  object-fit: cover;
-  background: var(--detail-surface-muted);
+.picture-trigger {
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--detail-line);
+  border-radius: var(--detail-radius);
+  background: var(--detail-muted);
+  cursor: zoom-in;
+}
+
+.picture-trigger:hover {
+  border-color: var(--detail-accent);
 }
 
 .moment-grid__image {
-  min-height: 170px;
+  width: 100%;
   max-height: 320px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.moment-grid.count-1 .moment-grid__image {
+  max-height: 360px;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+
+.panel-head,
+.composer-reply,
+.composer-foot,
+.composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 19px;
 }
 
 .comment-composer {
-  margin-bottom: 16px;
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 16px;
+  border-bottom: 1px solid var(--detail-line);
+  scroll-margin-top: calc(var(--detail-header-height) + 12px);
 }
 
-.composer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.composer-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.composer-copy span,
-.composer-count {
-  color: var(--detail-text-faint);
+.composer-reply {
+  padding: 4px 9px;
+  border-inline-start: 2px solid var(--detail-accent);
+  background: var(--detail-accent-soft);
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 .composer-input {
   width: 100%;
-  min-height: 122px;
+  min-height: 88px;
+  padding: 9px 11px;
   resize: vertical;
-  border: 1px solid var(--detail-border);
-  border-radius: 18px;
-  background: var(--detail-surface-strong);
+  border: 1px solid var(--detail-line);
+  border-radius: var(--detail-radius);
+  background: var(--detail-muted);
   color: var(--detail-text);
-  padding: 16px 18px;
-  outline: none;
+  font: inherit;
+  font-size: 14px;
 }
 
-.upload-grid {
-  margin-top: 14px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 12px;
+.composer-input::placeholder {
+  color: var(--detail-subtle);
+}
+
+.composer-input:focus {
+  border-color: var(--detail-accent);
+  background: var(--detail-surface);
+}
+
+.composer-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.primary-btn {
+  border-color: transparent;
+  background: var(--detail-action);
+  color: var(--detail-on-action);
+}
+
+.primary-btn:hover:not(:disabled) {
+  background: var(--detail-action-hover);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.upload-grid,
+.comment-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.upload-card,
+.comment-grid .picture-trigger {
+  width: clamp(60px, 16vw, 96px);
+  aspect-ratio: 1;
 }
 
 .upload-card {
   position: relative;
-  border-radius: 16px;
   overflow: hidden;
-  aspect-ratio: 1 / 1;
+  border-radius: var(--detail-radius);
+  background: var(--detail-muted);
 }
 
-.upload-card img {
+.upload-card img,
+.comment-grid__image {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -843,229 +919,128 @@ watch(momentId, () => {
 
 .upload-remove {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.72);
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.82);
   color: #fff;
-  cursor: pointer;
-}
-
-.composer-foot {
-  justify-content: space-between;
-  margin-top: 16px;
-}
-
-.composer-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.primary-btn {
-  border: 0;
-  background: var(--detail-accent);
-  color: #fff;
-  padding: 10px 16px;
-}
-
-.secondary-btn {
-  border: 1px solid var(--detail-border);
-  background: transparent;
-  color: var(--detail-text);
-  padding: 10px 16px;
-}
-
-.panel-head {
-  justify-content: space-between;
-  margin-bottom: 18px;
-}
-
-.panel-head h2,
-.panel-head h3 {
-  margin: 0;
-}
-
-.panel-head span {
-  color: var(--detail-text-faint);
-  font-size: 13px;
-}
-
-.comment-stream {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+  font-size: 17px;
+  line-height: 1;
 }
 
 .comment-card {
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--detail-border);
+  padding: 16px 0;
+}
+
+.comment-card + .comment-card {
+  border-top: 1px solid var(--detail-line);
 }
 
 .comment-card:last-child {
   padding-bottom: 0;
-  border-bottom: 0;
 }
 
-.comment-head {
-  gap: 12px;
+.comment-main__top,
+.reply-top {
+  font-size: 14px;
+}
+
+.comment-time {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.comment-content {
+  margin-top: 4px;
+  font-size: 14px;
 }
 
 .comment-grid {
-  margin-top: 12px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 10px;
-}
-
-.comment-grid__image {
-  aspect-ratio: 1 / 1;
+  margin-top: 8px;
 }
 
 .comment-actions {
-  margin-top: 10px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+  margin-top: 4px;
 }
 
 .text-action {
-  border: 0;
-  background: transparent;
+  min-height: 28px;
   padding: 0;
-  color: var(--detail-text-faint);
-  cursor: pointer;
+  color: var(--detail-subtle);
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.text-action--danger {
-  color: #ef4444;
+.text-action:hover:not(:disabled),
+.text-action.is-selected,
+.ghost-btn:hover {
+  color: var(--detail-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .reply-stream {
-  margin-left: 52px;
-  margin-top: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  gap: 8px;
+  margin: 9px 0 0 48px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--detail-line);
 }
 
 .reply-card {
-  gap: 10px;
-  padding: 14px;
-  border-radius: 16px;
-  background: var(--detail-surface-strong);
-  border: 1px solid var(--detail-border);
+  gap: 8px;
+}
+
+.empty-state,
+.detail-state {
+  color: var(--detail-subtle);
+  font-size: 14px;
+  text-align: center;
 }
 
 .empty-state {
-  padding: 28px 0 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: center;
-  color: var(--detail-text-faint);
-}
-
-.side-column {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.info-panel {
-  padding: 18px;
-}
-
-.author-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.author-panel__link {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  align-self: flex-start;
-  cursor: pointer;
-}
-
-.author-panel__avatar {
-  width: 58px;
-  height: 58px;
-  border-radius: 18px;
-  object-fit: cover;
-}
-
-.author-panel__avatar--fallback {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--detail-surface-muted);
-  color: var(--detail-text);
-  font-weight: 700;
-}
-
-.author-panel span,
-.author-panel p,
-.tip-item span {
-  color: var(--detail-text-faint);
-  font-size: 13px;
-}
-
-.author-panel p,
-.tip-item span {
   margin: 0;
-  line-height: 1.8;
+  padding: 24px 8px 8px;
 }
 
-.tips-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.detail-state p {
+  margin: 0 0 12px;
 }
 
-.tip-item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+button:focus-visible,
+a:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--detail-accent-text);
+  outline-offset: 2px;
 }
 
-@media (max-width: 1100px) {
-  .detail-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .side-column {
-    order: -1;
-  }
+.upload-remove:focus-visible {
+  outline-offset: -3px;
+  outline-color: #fff;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 560px) {
   .detail-main {
-    padding: 14px 14px 24px;
+    width: calc(100% - 24px);
   }
 
   .moment-head,
-  .composer-head,
-  .composer-foot {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .ghost-btn {
-    margin-left: 0;
-  }
-
-  .moment-grid {
-    grid-template-columns: 1fr;
+  .comment-head {
+    gap: 8px;
   }
 
   .reply-stream {
-    margin-left: 0;
+    margin-inline-start: 18px;
+    padding-inline-start: 8px;
+  }
+
+  .comment-time {
+    margin-inline-start: 0;
   }
 }
 </style>

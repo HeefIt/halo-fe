@@ -4,528 +4,275 @@
 
     <main class="profile-main">
       <div class="back-row">
-        <button type="button" class="back-btn" @click="goBack()">{{ backLabel }}</button>
+        <RouterLink :to="backLink.to" class="back-link">
+          <span aria-hidden="true">←</span>
+          {{ backLink.label }}
+        </RouterLink>
       </div>
 
-      <section v-if="profile" class="hero-panel">
-        <div class="hero-main">
-          <div class="identity-block">
-            <img v-if="profile.avatar" :src="profile.avatar" :alt="displayName" class="hero-avatar" />
-            <div v-else class="hero-avatar hero-avatar--fallback">{{ displayName.charAt(0).toUpperCase() }}</div>
-
-            <div class="identity-copy">
-              <div class="identity-title-row">
-                <h1>{{ displayName }}</h1>
-                <span class="identity-handle">@{{ profile.userName || 'unknown' }}</span>
-              </div>
-              <div class="identity-tags">
-                <span v-for="tag in roleTags" :key="tag" class="identity-tag">{{ tag }}</span>
-              </div>
-              <p class="identity-intro">{{ profile.introduce || '这个用户还没有填写个人简介。' }}</p>
+      <template v-if="profile">
+        <section class="identity-panel" aria-labelledby="profile-name">
+          <img v-if="profile.avatar" :src="profile.avatar" alt="" class="profile-avatar" />
+          <span v-else class="profile-avatar avatar-fallback" aria-hidden="true">{{ displayName.charAt(0).toUpperCase() }}</span>
+          <div class="identity-copy">
+            <div class="identity-name">
+              <h1 id="profile-name">{{ displayName }}</h1>
+              <span v-if="profile.userName" class="identity-handle">@{{ profile.userName }}</span>
             </div>
+            <p v-if="profile.introduce?.trim()" class="identity-intro">{{ profile.introduce }}</p>
+            <p v-if="joinedDate" class="identity-date">加入于 {{ joinedDate }}</p>
+          </div>
+        </section>
+
+        <section class="content-panel" aria-label="作者发布的内容">
+          <div class="profile-tabs" role="tablist" aria-label="作者内容类型" @keydown="handleTabKeydown">
+            <button
+              v-for="tab in tabs"
+              :id="`profile-tab-${tab.id}`"
+              :key="tab.id"
+              type="button"
+              class="profile-tab"
+              role="tab"
+              :tabindex="activeTab === tab.id ? 0 : -1"
+              :aria-selected="activeTab === tab.id"
+              :aria-controls="`profile-panel-${tab.id}`"
+              @click="selectTab(tab.id)"
+            >
+              {{ tab.label }}
+              <span v-if="feeds[tab.id].page" class="tab-count">{{ feeds[tab.id].total }}</span>
+            </button>
           </div>
 
-          <div class="hero-aside">
-            <div class="summary-item">
-              <span>注册时间</span>
-              <strong>{{ formatDate(profile.createdTime) || '--' }}</strong>
-            </div>
-            <div class="summary-item">
-              <span>最近更新</span>
-              <strong>{{ formatDateTime(profile.updateTime) || '--' }}</strong>
-            </div>
-            <div class="summary-item">
-              <span>账号状态</span>
-              <strong>{{ profile.status === 1 ? '已禁用' : '正常' }}</strong>
-            </div>
-          </div>
-        </div>
+          <section
+            v-for="tab in tabs"
+            v-show="activeTab === tab.id"
+            :id="`profile-panel-${tab.id}`"
+            :key="tab.id"
+            class="tab-panel"
+            role="tabpanel"
+            :aria-labelledby="`profile-tab-${tab.id}`"
+            :aria-busy="feeds[tab.id].loading"
+            tabindex="0"
+          >
+            <p v-if="feeds[tab.id].loading && !feeds[tab.id].page" class="profile-state" role="status">
+              正在加载{{ tab.label }}…
+            </p>
 
-        <div class="hero-metrics">
-          <button type="button" class="metric-card" @click="scrollToSection(blogSectionRef)">
-            <span>已发布博客</span>
-            <strong>{{ totalArticles }}</strong>
-            <small>继续读 TA 写过的文章</small>
-          </button>
-          <button type="button" class="metric-card" @click="scrollToSection(momentSectionRef)">
-            <span>社区动态</span>
-            <strong>{{ totalMoments }}</strong>
-            <small>查看最近的讨论和更新</small>
-          </button>
-          <div class="metric-card metric-card--info">
-            <span>公开资料</span>
-            <strong>{{ profile.email || '--' }}</strong>
-            <small>只展示公开可见的信息</small>
-          </div>
-        </div>
-      </section>
+            <template v-else-if="feeds[tab.id].items.length">
+              <template v-if="tab.id === 'moments'">
+                <article v-for="moment in feeds.moments.items" :key="moment.id" class="content-entry">
+                  <RouterLink class="entry-link moment-link" :to="getContentLink(`/community/${moment.id}`)">
+                    <div class="moment-meta">
+                      <span class="circle-badge">
+                        <span class="circle-icon" aria-hidden="true">
+                          <img v-if="isCircleImage(moment.circleIcon)" :src="moment.circleIcon" alt="" />
+                          <span v-else>{{ getCircleVisualText(moment.circleIcon, moment.circleName) }}</span>
+                        </span>
+                        {{ moment.circleName || '默认圈子' }}
+                      </span>
+                      <span v-if="moment.displayTime" class="entry-time">{{ moment.displayTime }}</span>
+                    </div>
+                    <p class="moment-preview">{{ moment.content || `分享了 ${moment.pictures?.length || 1} 张图片` }}</p>
+                    <div v-if="moment.pictures?.length" class="moment-images">
+                      <div v-for="(picture, index) in moment.pictures.slice(0, 3)" :key="index" class="moment-thumb">
+                        <img :src="picture" :alt="`动态图片 ${index + 1}`" loading="lazy" />
+                        <span v-if="index === 2 && moment.pictures.length > 3" class="thumb-more">
+                          +{{ moment.pictures.length - 3 }}
+                        </span>
+                      </div>
+                    </div>
+                    <div class="moment-footer">
+                      <span>评论 {{ moment.commentCount || 0 }}</span>
+                      <span class="entry-cta">查看讨论</span>
+                    </div>
+                  </RouterLink>
+                </article>
+              </template>
 
-      <div class="profile-layout">
-        <section class="content-column">
-          <section ref="blogSectionRef" class="content-panel">
-            <div class="panel-head">
-              <div>
-                <p class="panel-eyebrow">Blog Archive</p>
-                <h2>TA 的博客</h2>
-              </div>
-              <div class="panel-actions">
-                <span>{{ recentBlogs.length }} / {{ totalArticles }} 篇</span>
-                <button
-                  v-if="totalArticles > 0"
-                  type="button"
-                  class="panel-link"
-                  @click="goToAllBlogs"
-                >
-                  查看全部
-                </button>
-              </div>
-            </div>
-
-            <div v-if="loading" class="empty-state">
-              <strong>资料加载中</strong>
-              <span>正在整理博客与动态内容。</span>
-            </div>
-
-            <template v-else-if="recentBlogs.length">
-              <article
-                v-for="blog in recentBlogs"
-                :key="blog.id"
-                class="blog-entry"
-                @click="goToArticle(blog.id)"
-              >
-                <div class="blog-cover" :class="{ 'blog-cover--placeholder': !blog.coverImage }">
-                  <img v-if="blog.coverImage" :src="blog.coverImage" :alt="getDisplayTitle(blog.title)" />
-                  <span v-else>{{ blog.categoryName || '博客' }}</span>
+              <template v-else>
+                <div class="list-tools">
+                  <RouterLink class="text-link" :to="allBlogsLink">查看全部</RouterLink>
                 </div>
-
-                <div class="blog-main">
-                  <div class="blog-meta">
-                    <span class="meta-chip">{{ blog.categoryName || '未分类' }}</span>
-                    <span>{{ formatDate(blog.publishTime) || '待发布' }}</span>
-                    <span>{{ formatNumber(blog.viewCount) }} 阅读</span>
-                  </div>
-                  <h3>{{ getDisplayTitle(blog.title) }}</h3>
-                  <p>{{ getSummaryPreview(blog.summary) || '这篇文章还没有摘要。' }}</p>
-                  <div class="blog-foot">
-                    <span :class="{ 'blog-foot-liked': blog.isLiked === 1 }">
-                      {{ blog.isLiked === 1 ? `已赞 ${formatNumber(blog.likeCount)}` : `点赞 ${formatNumber(blog.likeCount)}` }}
-                    </span>
-                    <span>评论 {{ formatNumber(blog.commentCount) }}</span>
-                  </div>
-                </div>
-
-                <div class="entry-actions">
-                  <button
-                    v-if="isOwnProfile"
-                    type="button"
-                    class="inline-action"
-                    @click.stop="goToEditArticle(blog.id)"
-                  >
+                <article v-for="blog in feeds.blogs.items" :key="blog.id" class="content-entry blog-entry">
+                  <RouterLink class="entry-link blog-link" :to="getContentLink(`/blog/article/${blog.id}`)">
+                    <div class="blog-copy">
+                      <h2>{{ blog.displayTitle }}</h2>
+                      <p v-if="blog.displaySummary" class="blog-summary">{{ blog.displaySummary }}</p>
+                      <div class="blog-meta">
+                        <span v-if="blog.categoryName" class="blog-category">{{ blog.categoryName }}</span>
+                        <span v-if="blog.displayDate">{{ blog.displayDate }}</span>
+                        <span>{{ formatNumber(blog.viewCount) }} 阅读</span>
+                        <span>{{ formatNumber(blog.likeCount) }} 点赞</span>
+                        <span>{{ formatNumber(blog.commentCount) }} 评论</span>
+                      </div>
+                    </div>
+                    <img v-if="blog.coverImage" :src="blog.coverImage" alt="" class="blog-cover" loading="lazy" />
+                  </RouterLink>
+                  <RouterLink v-if="isOwnProfile" class="text-link edit-link" :to="getContentLink(`/blog/edit/${blog.id}`)">
                     编辑
-                  </button>
-                  <span class="entry-arrow">查看文章</span>
-                </div>
-              </article>
-
-              <div v-if="hasMoreBlogs" class="load-more-row">
-                <button type="button" class="load-more-btn" :disabled="blogLoadingMore" @click="loadMoreBlogs">
-                  {{ blogLoadingMore ? '加载中...' : '加载更多博客' }}
-                </button>
-              </div>
+                  </RouterLink>
+                </article>
+              </template>
             </template>
 
-            <div v-else class="empty-state">
-              <strong>还没有公开博客</strong>
-              <span>等 TA 发布文章后，这里会出现最近更新的内容。</span>
+            <p v-else-if="!feeds[tab.id].error" class="profile-state">还没有公开{{ tab.label }}。</p>
+
+            <div v-if="feeds[tab.id].error" class="list-feedback">
+              <p role="status">{{ feeds[tab.id].error }}</p>
+              <button type="button" class="outline-button" @click="loadEntries(tab.id)">重试</button>
             </div>
-          </section>
-
-          <section ref="momentSectionRef" class="content-panel">
-            <div class="panel-head">
-              <div>
-                <p class="panel-eyebrow">Community Feed</p>
-                <h2>TA 的社区动态</h2>
-              </div>
-              <div class="panel-actions">
-                <span>{{ momentList.length }} / {{ totalMoments }} 条</span>
-              </div>
-            </div>
-
-            <div v-if="loading" class="empty-state">
-              <strong>资料加载中</strong>
-              <span>正在整理最近的社区动态。</span>
-            </div>
-
-            <template v-else-if="momentList.length">
-              <article v-for="moment in momentList" :key="moment.id" class="moment-entry" @click="goToMoment(moment.id)">
-                <div class="moment-top">
-                  <span class="circle-badge">
-                    <span class="circle-badge__visual" :class="{ 'is-image': isCircleImage(moment.circleIcon) }">
-                      <img
-                        v-if="isCircleImage(moment.circleIcon)"
-                        :src="moment.circleIcon"
-                        :alt="moment.circleName || '圈子'"
-                        class="circle-badge__image"
-                      />
-                      <span v-else class="circle-badge__emoji">{{ getCircleVisualText(moment.circleIcon, moment.circleName) }}</span>
-                    </span>
-                    <span>{{ moment.circleName || '默认圈子' }}</span>
-                  </span>
-                  <span class="moment-time">{{ formatDateTime(moment.createdTime) }}</span>
-                </div>
-                <p class="moment-content">{{ moment.content || '分享了一张图片' }}</p>
-                <div v-if="moment.pictures?.length" class="moment-grid">
-                  <img
-                    v-for="(picture, index) in moment.pictures.slice(0, 3)"
-                    :key="`${moment.id}-${index}`"
-                    :src="picture"
-                    :alt="`${displayName} 的动态图片`"
-                    class="moment-grid__image"
-                  />
-                </div>
-                <div class="moment-foot">
-                  <span>评论 {{ moment.commentCount || 0 }}</span>
-                  <span>进入讨论</span>
-                </div>
-              </article>
-
-              <div v-if="hasMoreMoments" class="load-more-row">
-                <button type="button" class="load-more-btn" :disabled="momentLoadingMore" @click="loadMoreMoments">
-                  {{ momentLoadingMore ? '加载中...' : '加载更多动态' }}
-                </button>
-              </div>
-            </template>
-
-            <div v-else class="empty-state">
-              <strong>还没有公开动态</strong>
-              <span>等 TA 在圈子里发新内容后，这里会同步展示。</span>
+            <div v-else-if="feeds[tab.id].items.length && feeds[tab.id].items.length < feeds[tab.id].total" class="list-more">
+              <button type="button" class="outline-button" :disabled="feeds[tab.id].loading" @click="loadEntries(tab.id)">
+                {{ feeds[tab.id].loading ? '加载中…' : `加载更多${tab.label}` }}
+              </button>
             </div>
           </section>
         </section>
+      </template>
 
-        <aside class="side-column">
-          <section class="side-panel">
-            <div class="panel-head panel-head--compact">
-              <h3>内容导航</h3>
-            </div>
-            <div class="nav-list">
-              <button type="button" class="nav-item" @click="scrollToSection(blogSectionRef)">
-                <span>博客列表</span>
-                <strong>{{ totalArticles }}</strong>
-              </button>
-              <button type="button" class="nav-item" @click="scrollToSection(momentSectionRef)">
-                <span>动态列表</span>
-                <strong>{{ totalMoments }}</strong>
-              </button>
-              <button
-                v-if="totalArticles > 0"
-                type="button"
-                class="nav-item nav-item--link"
-                @click="goToAllBlogs"
-              >
-                <span>查看全部博客</span>
-                <strong>进入列表</strong>
-              </button>
-            </div>
-          </section>
-
-          <section class="side-panel">
-            <div class="panel-head panel-head--compact">
-              <h3>资料信息</h3>
-            </div>
-            <div v-if="profile" class="info-list">
-              <div class="info-row">
-                <span>昵称</span>
-                <strong>{{ profile.nickName || '--' }}</strong>
-              </div>
-              <div class="info-row">
-                <span>用户名</span>
-                <strong>{{ profile.userName || '--' }}</strong>
-              </div>
-              <div class="info-row">
-                <span>邮箱</span>
-                <strong>{{ profile.email || '--' }}</strong>
-              </div>
-              <div class="info-row">
-                <span>最近更新</span>
-                <strong>{{ formatDateTime(profile.updateTime) || '--' }}</strong>
-              </div>
-            </div>
-          </section>
-        </aside>
+      <p v-else-if="profileLoading" class="identity-panel profile-state" role="status">正在加载作者资料…</p>
+      <div v-else class="identity-panel profile-state">
+        <p role="status">{{ profileError }}</p>
+        <button type="button" class="outline-button" @click="loadProfile">重试</button>
       </div>
     </main>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import Header from '@/layouts/AppHeader.vue'
 import { useThemeStore } from '@/stores/modules/theme'
 import { useUserStore } from '@/stores/modules/user'
 import { authApi } from '@/api/modules/auth'
 import { shareApi } from '@/api/modules/share'
 import { blogApi } from '@/api/modules/blog'
-import { useSmartBack } from '@/composables/useSmartBack'
 
 const route = useRoute()
 const router = useRouter()
 const themeStore = useThemeStore()
 const userStore = useUserStore()
-const { backLabel, goBack } = useSmartBack(route, router, { fallback: '/home' })
 
-const loading = ref(false)
-const blogLoadingMore = ref(false)
-const momentLoadingMore = ref(false)
+const tabs = [
+  { id: 'moments', label: '动态' },
+  { id: 'blogs', label: '博客' }
+]
+const backOptions = {
+  CommunityDetail: { label: '返回动态详情', tab: 'moments' },
+  Community: { label: '返回圈子社区', tab: 'moments' },
+  BlogDetail: { label: '返回文章详情', tab: 'blogs' },
+  BlogList: { label: '返回博客列表', tab: 'blogs' },
+  BlogHome: { label: '返回博客首页', tab: 'blogs' }
+}
+const defaultBack = { to: '/community', label: '返回圈子社区', tab: 'moments' }
+const pageSize = 6
+
+const makeFeed = () => ({ items: [], total: 0, page: 0, loading: false, error: '' })
+const feeds = reactive({ moments: makeFeed(), blogs: makeFeed() })
 const profile = ref(null)
-const momentList = ref([])
-const recentBlogs = ref([])
-const totalMoments = ref(0)
-const totalBlogRecords = ref(0)
+const profileLoading = ref(false)
+const profileError = ref('')
+let profileRequest = 0
 
-const blogPageNum = ref(0)
-const momentPageNum = ref(0)
-const blogPageSize = 6
-const momentPageSize = 6
+const backLink = computed(() => {
+  const value = route.query.back
+  if (typeof value !== 'string' || !/^\/(?![\\/])/.test(value)) return defaultBack
 
-const blogSectionRef = ref(null)
-const momentSectionRef = ref(null)
+  const target = router.resolve(value)
+  if (!Object.hasOwn(backOptions, target.name)) return defaultBack
 
-const displayName = computed(() => profile.value?.nickName || profile.value?.userName || '用户')
-const totalArticles = computed(() => Number(profile.value?.articleCount) || totalBlogRecords.value || recentBlogs.value.length || 0)
-const isOwnProfile = computed(() => Number(userStore.userId) === Number(route.params.id))
-const hasMoreBlogs = computed(() => recentBlogs.value.length < totalArticles.value)
-const hasMoreMoments = computed(() => momentList.value.length < totalMoments.value)
-
-const roleTags = computed(() => {
-  const roleKeys = profile.value?.roleKeys || []
-  if (!roleKeys.length) return ['普通用户']
-  return roleKeys.map(roleKey => {
-    if (roleKey === 'admin_user') return '管理员'
-    if (roleKey === 'normal_user') return '普通用户'
-    return roleKey
-  })
+  return { ...backOptions[target.name], to: target.fullPath }
 })
 
-const normalizeBlogItem = (item) => {
-  if (!item) return item
+const activeTab = computed(() => {
+  const tab = route.query.tab
+  return tabs.some(item => item.id === tab) ? tab : backLink.value.tab
+})
+const displayName = computed(() => profile.value?.nickName || profile.value?.userName || '用户')
+const isOwnProfile = computed(() => String(userStore.userId) === String(route.params.id))
+const allBlogsLink = computed(() => ({
+  path: '/blog/list',
+  query: { authorId: route.params.id, authorName: displayName.value, back: route.fullPath }
+}))
+const joinedDate = computed(() => formatDate(profile.value?.createdTime))
 
-  return {
-    ...item,
-    coverImage: item.coverImage || item.cover_image || '',
-    publishTime: item.publishTime || item.publish_time || item.createdTime || item.created_time || '',
-    isLiked: item.isLiked ?? item.is_liked ?? 0
-  }
+const selectTab = (id) => {
+  if (id === activeTab.value) return
+  router.replace({ query: { ...route.query, tab: id }, hash: route.hash })
 }
 
-const loadBlogs = async ({ reset = false } = {}) => {
-  const targetPage = reset ? 1 : blogPageNum.value + 1
-  if (!reset) {
-    blogLoadingMore.value = true
-  }
+const handleTabKeydown = (event) => {
+  const tabButtons = Array.from(event.currentTarget.querySelectorAll('[role="tab"]'))
+  const current = tabButtons.indexOf(event.target)
+  if (current < 0) return
 
-  try {
-    const blogResponse = await blogApi.getArticlePage({
-      authorId: route.params.id,
-      pageNum: targetPage,
-      pageSize: blogPageSize
-    })
+  let next
+  if (event.key === 'ArrowRight') next = (current + 1) % tabs.length
+  else if (event.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length
+  else if (event.key === 'Home') next = 0
+  else if (event.key === 'End') next = tabs.length - 1
+  else return
 
-    if (blogResponse?.code !== 200) {
-      throw new Error(blogResponse?.message || '获取用户博客失败')
-    }
-
-    const nextList = (blogResponse.data?.result || []).map(normalizeBlogItem)
-    totalBlogRecords.value = blogResponse.data?.total || 0
-    recentBlogs.value = reset ? nextList : [...recentBlogs.value, ...nextList]
-    blogPageNum.value = targetPage
-  } finally {
-    if (!reset) {
-      blogLoadingMore.value = false
-    }
-  }
+  event.preventDefault()
+  selectTab(tabs[next].id)
+  tabButtons[next].focus()
 }
 
-const loadMoments = async ({ reset = false } = {}) => {
-  const targetPage = reset ? 1 : momentPageNum.value + 1
-  if (!reset) {
-    momentLoadingMore.value = true
-  }
+const getContentLink = (path) => ({ path, query: { back: route.fullPath } })
 
-  try {
-    const momentResponse = await shareApi.getMomentPage({
-      userId: route.params.id,
-      pageNum: targetPage,
-      pageSize: momentPageSize
-    })
-
-    if (momentResponse?.code !== 200) {
-      throw new Error(momentResponse?.message || '获取用户动态失败')
-    }
-
-    const nextList = momentResponse.data?.result || []
-    totalMoments.value = momentResponse.data?.total || 0
-    momentList.value = reset ? nextList : [...momentList.value, ...nextList]
-    momentPageNum.value = targetPage
-  } finally {
-    if (!reset) {
-      momentLoadingMore.value = false
-    }
-  }
+const parseDate = (value) => {
+  if (value == null || value === '') return null
+  const timestamp = typeof value === 'string'
+    ? value.trim().replace(/^(\d{4}-\d{2}-\d{2})\s+(?=\d{2}:\d{2})/, '$1T')
+    : value
+  const date = new Date(timestamp)
+  return Number.isNaN(date.getTime()) ? null : date
 }
 
-const loadProfile = async () => {
-  if (!route.params.id) {
-    ElMessage.error('用户 ID 不存在')
-    router.push('/home')
-    return
-  }
-
-  blogLoadingMore.value = false
-  momentLoadingMore.value = false
-  recentBlogs.value = []
-  momentList.value = []
-  totalMoments.value = 0
-  totalBlogRecords.value = 0
-  blogPageNum.value = 0
-  momentPageNum.value = 0
-  try {
-    const profileResponse = await authApi.getUserInfo(route.params.id)
-
-    if (profileResponse?.code !== 200) {
-      throw new Error(profileResponse?.message || '获取用户资料失败')
-    }
-
-    profile.value = profileResponse.data
-
-    await Promise.all([
-      loadMoments({ reset: true }),
-      loadBlogs({ reset: true })
-    ])
-  } catch (error) {
-    console.error('加载公开用户资料失败:', error)
-    ElMessage.error(error.message || '加载用户资料失败')
-  } finally {
-    loading.value = false
-  }
-}
-
-const loadMoreBlogs = async () => {
-  if (!hasMoreBlogs.value || blogLoadingMore.value) return
-  try {
-    await loadBlogs()
-  } catch (error) {
-    console.error('加载更多博客失败:', error)
-    ElMessage.error(error.message || '加载更多博客失败')
-  }
-}
-
-const loadMoreMoments = async () => {
-  if (!hasMoreMoments.value || momentLoadingMore.value) return
-  try {
-    await loadMoments()
-  } catch (error) {
-    console.error('加载更多动态失败:', error)
-    ElMessage.error(error.message || '加载更多动态失败')
-  }
-}
-
-const goToAllBlogs = () => {
-  if (!route.params.id) return
-  router.push({
-    path: '/blog/list',
-    query: {
-      authorId: route.params.id,
-      authorName: displayName.value,
-      back: route.fullPath
-    }
-  })
-}
-
-const goToArticle = (id) => {
-  if (!id) return
-  router.push({
-    path: `/blog/article/${id}`,
-    query: {
-      back: route.fullPath
-    }
-  })
-}
-
-const goToEditArticle = (id) => {
-  if (!id) return
-  router.push({
-    path: `/blog/edit/${id}`,
-    query: {
-      back: route.fullPath
-    }
-  })
-}
-
-const goToMoment = (id) => {
-  if (!id) return
-  router.push({
-    path: `/community/${id}`,
-    query: {
-      back: route.fullPath
-    }
-  })
-}
-
-const scrollToSection = (sectionRef) => {
-  sectionRef?.value?.scrollIntoView({
-    behavior: 'smooth',
-    block: 'start'
-  })
-}
-
+const twoDigits = (value) => String(value).padStart(2, '0')
+const formatCalendarDate = (date) => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`
 const formatDate = (value) => {
-  if (!value) return ''
-  return new Date(value).toLocaleDateString('zh-CN')
+  const date = parseDate(value)
+  return date ? formatCalendarDate(date) : ''
 }
 
-const formatDateTime = (value) => {
-  if (!value) return ''
-  return new Date(value).toLocaleString('zh-CN')
-}
+const formatMomentTime = (value) => {
+  const date = parseDate(value)
+  if (!date) return ''
 
-const formatNumber = (num) => {
-  if (!num) return '0'
-  if (num >= 10000) return `${(num / 10000).toFixed(1)}w`
-  if (num >= 1000) return `${(num / 1000).toFixed(1)}k`
-  return String(num)
-}
-
-const decodeHtmlEntities = (value) => {
-  if (!value) return ''
-  if (typeof document === 'undefined') {
-    return String(value)
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&mdash;/g, '—')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
+  const minuteMs = 60 * 1000
+  const hourMs = 60 * minuteMs
+  const dayMs = 24 * hourMs
+  const age = Date.now() - date.getTime()
+  if (age >= 0) {
+    if (age < minuteMs) return '刚刚'
+    if (age < hourMs) return `${Math.floor(age / minuteMs)} 分钟前`
+    if (age < dayMs) return `${Math.floor(age / hourMs)} 小时前`
+    if (age < 7 * dayMs) return `${Math.floor(age / dayMs)} 天前`
   }
 
-  const textarea = document.createElement('textarea')
-  textarea.innerHTML = String(value)
-  return textarea.value
+  return `${formatCalendarDate(date)} ${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`
 }
 
-const extractTextFromHtml = (value) => {
-  if (!value) return ''
-  const doc = new DOMParser().parseFromString(String(value), 'text/html')
-  return (doc.body?.textContent || '').replace(/\u00a0/g, ' ').trim()
+const formatNumber = (value) => {
+  const count = Number(value) || 0
+  if (count >= 10000) return `${(count / 10000).toFixed(1)}万`
+  return count.toLocaleString('zh-CN')
 }
 
 const getPlainText = (value) => {
-  const rawValue = String(value || '').trim()
-  if (!rawValue) return ''
+  const raw = String(value || '').trim()
+  if (!raw) return ''
 
-  const decoded = decodeHtmlEntities(rawValue)
-  const text = /<\/?[a-z][\s\S]*>/i.test(decoded) ? extractTextFromHtml(decoded) : decoded
+  const decoder = document.createElement('textarea')
+  decoder.innerHTML = raw
+  let text = decoder.value
+  if (/<\/?[a-z][\s\S]*>/i.test(text)) {
+    const template = document.createElement('template')
+    template.innerHTML = text
+    text = template.content.textContent || ''
+  }
 
   return text
     .replace(/^\s{0,3}#{1,6}\s+/gm, '')
@@ -535,655 +282,507 @@ const getPlainText = (value) => {
     .trim()
 }
 
-const getDisplayTitle = (value) => getPlainText(value)
-
-const getSummaryPreview = (value) => getPlainText(value)
+const normalizeBlog = (blog) => ({
+  ...blog,
+  coverImage: blog.coverImage || blog.cover_image || '',
+  displayTitle: getPlainText(blog.title) || '未命名文章',
+  displaySummary: getPlainText(blog.summary),
+  displayDate: formatDate(blog.publishTime || blog.publish_time || blog.createdTime || blog.created_time)
+})
 
 const isCircleImage = (icon) => {
   if (!icon || typeof icon !== 'string') return false
-  const normalizedIcon = icon.trim()
-  return /^https?:\/\//i.test(normalizedIcon) || /^data:image\//i.test(normalizedIcon) || normalizedIcon.startsWith('/')
+  const value = icon.trim()
+  return /^https?:\/\//i.test(value) || /^data:image\//i.test(value) || value.startsWith('/')
 }
 
 const getCircleVisualText = (icon, circleName) => {
-  const normalizedIcon = typeof icon === 'string' ? icon.trim() : ''
-  if (!normalizedIcon || isCircleImage(normalizedIcon)) {
-    return (circleName || '圈').charAt(0)
-  }
-  if (normalizedIcon.length <= 4) {
-    return normalizedIcon
-  }
-  return (circleName || normalizedIcon).charAt(0)
+  const value = typeof icon === 'string' ? icon.trim() : ''
+  if (value && value.length <= 4 && !isCircleImage(value)) return value
+  return (circleName || '圈').charAt(0)
 }
 
-onMounted(() => {
-  loadProfile()
-})
+const loadEntries = async (tab) => {
+  const feed = feeds[tab]
+  if (feed.loading) return
 
-watch(() => route.params.id, (id, previousId) => {
-  if (id && id !== previousId) {
-    loadProfile()
+  const request = profileRequest
+  const authorId = route.params.id
+  const pageNum = feed.page + 1
+  feed.loading = true
+  feed.error = ''
+  try {
+    const isBlog = tab === 'blogs'
+    const response = isBlog
+      ? await blogApi.getArticlePage({ authorId, pageNum, pageSize })
+      : await shareApi.getMomentPage({ userId: authorId, pageNum, pageSize })
+    if (request !== profileRequest) return
+    const label = isBlog ? '博客' : '动态'
+    if (response?.success === false || response?.code !== 200) {
+      throw new Error(response?.message || `${label}加载失败`)
+    }
+
+    const rows = response.data?.result || []
+    const items = isBlog ? rows.map(normalizeBlog) : rows.map(moment => ({ ...moment, displayTime: formatMomentTime(moment.createdTime) }))
+    feed.items = [...feed.items, ...items]
+    // An empty page means there is nothing else to append, even if the server's total has changed.
+    feed.total = rows.length ? Number(response.data?.total ?? feed.items.length) : feed.items.length
+    feed.page = pageNum
+  } catch (error) {
+    if (request === profileRequest) {
+      feed.error = error.message || '内容加载失败，请重试'
+    }
+  } finally {
+    if (request === profileRequest) feed.loading = false
   }
-})
+}
+
+const loadProfile = async () => {
+  const request = ++profileRequest
+  const id = route.params.id
+  profile.value = null
+  profileError.value = ''
+  feeds.moments = makeFeed()
+  feeds.blogs = makeFeed()
+  profileLoading.value = true
+  try {
+    const response = await authApi.getUserInfo(id)
+    if (request !== profileRequest) return
+    if (response?.success === false || response?.code !== 200 || !response.data) {
+      throw new Error(response?.message || '无法加载作者资料')
+    }
+
+    profile.value = response.data
+    loadEntries('moments')
+    loadEntries('blogs')
+  } catch (error) {
+    if (request === profileRequest) {
+      profileError.value = error.message || '作者资料加载失败，请重试'
+    }
+  } finally {
+    if (request === profileRequest) profileLoading.value = false
+  }
+}
+
+watch(() => route.params.id, (id) => {
+  if (id) loadProfile()
+}, { immediate: true })
 </script>
 
 <style scoped>
 .public-profile-page {
-  --profile-bg: #edf2f7;
-  --profile-surface: rgba(255, 255, 255, 0.9);
-  --profile-surface-strong: #ffffff;
-  --profile-surface-muted: #e8eef6;
-  --profile-border: rgba(15, 23, 42, 0.08);
-  --profile-border-strong: rgba(15, 23, 42, 0.14);
-  --profile-text: #0f172a;
-  --profile-text-soft: #475569;
-  --profile-text-faint: #64748b;
-  --profile-accent: #0f766e;
-  --profile-accent-strong: #115e59;
-  --profile-accent-soft: rgba(15, 118, 110, 0.1);
-  --profile-shadow: 0 18px 40px rgba(15, 23, 42, 0.06);
+  --profile-bg: #f3f6fa;
+  --profile-surface: #fff;
+  --profile-muted: #f8fafc;
+  --profile-line: #dce4ee;
+  --profile-text: #172033;
+  --profile-subtle: #667085;
+  --profile-accent: #ef6f61;
+  --profile-accent-text: #ae4036;
+  --profile-accent-soft: color-mix(in srgb, var(--profile-accent) 9%, var(--profile-surface));
+  --profile-radius: 6px;
+  --profile-header-height: 68px;
+  --profile-inset: clamp(14px, 3vw, 26px);
   min-height: 100vh;
-  background:
-    radial-gradient(circle at top left, rgba(15, 118, 110, 0.08), transparent 24%),
-    radial-gradient(circle at top right, rgba(59, 130, 246, 0.08), transparent 28%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.4), transparent 18%),
-    var(--profile-bg);
+  background: var(--profile-bg);
   color: var(--profile-text);
 }
 
 .public-profile-page.is-dark {
-  --profile-bg: #09111f;
-  --profile-surface: rgba(15, 23, 42, 0.9);
-  --profile-surface-strong: #101a2d;
-  --profile-surface-muted: #162338;
-  --profile-border: rgba(148, 163, 184, 0.14);
-  --profile-border-strong: rgba(148, 163, 184, 0.22);
-  --profile-text: #e2e8f0;
-  --profile-text-soft: #cbd5e1;
-  --profile-text-faint: #94a3b8;
-  --profile-accent: #2dd4bf;
-  --profile-accent-strong: #5eead4;
-  --profile-accent-soft: rgba(45, 212, 191, 0.12);
-  --profile-shadow: 0 20px 42px rgba(2, 6, 23, 0.28);
+  --profile-bg: #0d1728;
+  --profile-surface: #14233a;
+  --profile-muted: #182942;
+  --profile-line: rgba(178, 197, 226, 0.2);
+  --profile-text: #f6f8fc;
+  --profile-subtle: #aebcd0;
+  --profile-accent: #ff8c7d;
+  --profile-accent-text: #ffad9f;
 }
 
 .profile-main {
-  max-width: 1360px;
+  width: min(960px, calc(100% - 32px));
   margin: 0 auto;
-  padding: 18px 20px 36px;
+  padding: calc(var(--profile-header-height) + 18px) 0 48px;
 }
 
 .back-row {
   margin-bottom: 14px;
 }
 
-.back-btn {
-  border: 1px solid var(--profile-border);
-  background: transparent;
-  color: var(--profile-text);
-  border-radius: 12px;
-  padding: 10px 14px;
-  cursor: pointer;
-}
-
-.hero-panel,
-.content-panel,
-.side-panel {
-  border: 1px solid var(--profile-border);
-  background: var(--profile-surface);
-  backdrop-filter: blur(18px);
-  box-shadow: var(--profile-shadow);
-}
-
-.hero-panel {
-  padding: 28px;
-  border-radius: 28px;
-  margin-bottom: 18px;
-}
-
-.hero-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
-  gap: 22px;
-  align-items: start;
-}
-
-.identity-block {
-  display: flex;
-  gap: 18px;
-  align-items: center;
-}
-
-.hero-avatar {
-  width: 92px;
-  height: 92px;
-  border-radius: 26px;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.hero-avatar--fallback {
+.back-link,
+.outline-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--profile-surface-muted);
-  font-size: 32px;
-  font-weight: 700;
+  gap: 7px;
+  min-height: 38px;
+  padding: 6px 13px;
+  border: 1px solid var(--profile-line);
+  border-radius: var(--profile-radius);
+  background: var(--profile-surface);
+  color: var(--profile-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.back-link:hover,
+.outline-button:hover:not(:disabled) {
+  border-color: var(--profile-accent);
+  background: var(--profile-accent-soft);
+  color: var(--profile-accent-text);
+}
+
+.outline-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.identity-panel,
+.content-panel {
+  border: 1px solid var(--profile-line);
+  border-radius: 8px;
+  background: var(--profile-surface);
+}
+
+.identity-panel {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(12px, 3vw, 20px);
+  margin: 0 0 16px;
+  padding: var(--profile-inset);
+}
+
+.profile-avatar {
+  display: grid;
+  place-items: center;
+  width: clamp(54px, 11vw, 76px);
+  height: clamp(54px, 11vw, 76px);
+  flex-shrink: 0;
+  border: 1px solid var(--profile-line);
+  border-radius: 8px;
+  background: var(--profile-muted);
+  object-fit: cover;
+}
+
+.avatar-fallback {
+  color: var(--profile-accent-text);
+  font-size: 22px;
+  font-weight: 750;
 }
 
 .identity-copy {
   min-width: 0;
+  align-self: center;
+  overflow-wrap: anywhere;
 }
 
-.identity-title-row {
+.identity-name {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  align-items: baseline;
+  gap: 2px 10px;
 }
 
-.identity-title-row h1 {
+.identity-name h1 {
   margin: 0;
-  font-size: clamp(32px, 4vw, 52px);
-  line-height: 0.95;
-  letter-spacing: -0.05em;
+  font-size: clamp(20px, 3.1vw, 28px);
+  line-height: 1.24;
 }
 
 .identity-handle,
-.identity-intro,
-.summary-item span,
-.metric-card span,
-.metric-card small,
-.panel-actions span,
-.moment-time,
-.moment-foot,
-.info-row span {
-  color: var(--profile-text-faint);
-}
-
-.identity-tags {
-  margin: 14px 0 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.identity-tag,
-.meta-chip,
-.circle-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: var(--profile-accent-soft);
-  color: var(--profile-accent-strong);
-  font-size: 12px;
-  font-weight: 600;
+.identity-date {
+  color: var(--profile-subtle);
+  font-size: 13px;
 }
 
 .identity-intro {
-  margin: 0;
-  max-width: 760px;
-  line-height: 1.85;
-  font-size: 15px;
+  max-width: 65ch;
+  margin: 8px 0 0;
+  font-size: 14px;
+  white-space: pre-wrap;
 }
 
-.hero-aside {
-  display: grid;
-  gap: 10px;
+.identity-date {
+  margin: 6px 0 0;
 }
 
-.summary-item {
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: var(--profile-surface-muted);
-  border: 1px solid var(--profile-border);
-}
-
-.summary-item span {
-  display: block;
-  font-size: 12px;
-  margin-bottom: 8px;
-}
-
-.summary-item strong {
-  display: block;
-  color: var(--profile-text);
-  font-size: 15px;
-  line-height: 1.5;
-  word-break: break-word;
-}
-
-.hero-metrics {
-  margin-top: 24px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.metric-card {
-  text-align: left;
-  padding: 18px;
-  border-radius: 20px;
-  border: 1px solid var(--profile-border);
-  background: var(--profile-surface-muted);
-  cursor: pointer;
-  transition: transform var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
-}
-
-.metric-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--profile-border-strong);
-}
-
-.metric-card--info {
-  cursor: default;
-}
-
-.metric-card--info:hover {
-  transform: none;
-}
-
-.metric-card span,
-.metric-card small {
-  display: block;
-}
-
-.metric-card strong {
-  display: block;
-  margin: 10px 0 6px;
-  font-size: 28px;
-  line-height: 1;
-  color: var(--profile-text);
-}
-
-.profile-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 18px;
-  align-items: start;
-}
-
-.content-column,
-.side-column {
-  min-width: 0;
-}
-
-.content-column {
-  display: grid;
-  gap: 18px;
-}
-
-.content-panel,
-.side-panel {
-  border-radius: 24px;
-  padding: 22px;
-}
-
-.panel-head {
+.profile-tabs {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 18px;
+  gap: 20px;
+  padding: 0 var(--profile-inset);
+  border-bottom: 1px solid var(--profile-line);
 }
 
-.panel-head h2,
-.panel-head h3,
-.blog-main h3 {
-  margin: 0;
-}
-
-.panel-head h2 {
-  font-size: 28px;
-  line-height: 1;
-  letter-spacing: -0.04em;
-}
-
-.panel-head--compact {
-  margin-bottom: 14px;
-}
-
-.panel-eyebrow {
-  margin: 0 0 10px;
-  color: var(--profile-text-faint);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.panel-actions {
-  display: flex;
+.profile-tab {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.panel-link,
-.inline-action,
-.nav-item {
-  font: inherit;
-}
-
-.panel-link,
-.inline-action {
-  border: 0;
-  background: transparent;
-  color: var(--profile-accent-strong);
-  cursor: pointer;
-  padding: 0;
-}
-
-.blog-entry,
-.moment-entry {
-  position: relative;
-  display: grid;
-  gap: 16px;
-  padding: 18px 0;
-  border-top: 1px solid var(--profile-border);
-  cursor: pointer;
-}
-
-.blog-entry {
-  grid-template-columns: 184px minmax(0, 1fr) auto;
-  align-items: center;
-}
-
-.moment-entry {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.blog-entry:first-of-type,
-.moment-entry:first-of-type {
-  padding-top: 0;
-  border-top: 0;
-}
-
-.blog-cover {
-  width: 184px;
-  min-height: 118px;
-  border-radius: 18px;
-  overflow: hidden;
-  background: linear-gradient(135deg, rgba(15, 118, 110, 0.14), rgba(59, 130, 246, 0.12));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--profile-accent-strong);
+  gap: 6px;
+  min-height: 47px;
+  padding: 0 6px;
+  border-bottom: 2px solid transparent;
+  color: var(--profile-subtle);
   font-size: 14px;
   font-weight: 700;
 }
 
-.blog-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.profile-tab:hover,
+.profile-tab[aria-selected='true'] {
+  color: var(--profile-accent-text);
+}
+
+.profile-tab[aria-selected='true'] {
+  border-bottom-color: var(--profile-accent-text);
+}
+
+.tab-count {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--profile-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-tab[aria-selected='true'] .tab-count {
+  background: var(--profile-accent-soft);
+}
+
+.tab-panel {
+  padding: 0 var(--profile-inset);
+}
+
+.content-entry + .content-entry {
+  border-top: 1px solid var(--profile-line);
+}
+
+.entry-link {
   display: block;
-}
-
-.blog-main {
-  min-width: 0;
-}
-
-.blog-meta,
-.blog-foot,
-.moment-top,
-.moment-foot,
-.info-list,
-.nav-list {
-  display: flex;
-}
-
-.blog-meta,
-.blog-foot {
-  gap: 10px 14px;
-  flex-wrap: wrap;
-}
-
-.blog-foot-liked {
-  color: #dc2626;
-  font-weight: 600;
-}
-
-.blog-meta {
-  margin-bottom: 10px;
-  align-items: center;
-  font-size: 13px;
-  color: var(--profile-text-faint);
-}
-
-.blog-main h3 {
-  font-size: 21px;
-  line-height: 1.35;
+  padding: 16px 0;
   color: var(--profile-text);
 }
 
-.blog-main p,
-.moment-content {
-  margin: 10px 0 0;
-  line-height: 1.8;
-  color: var(--profile-text-soft);
+.entry-link:hover .entry-cta,
+.entry-link:hover h2,
+.text-link:hover {
+  color: var(--profile-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.blog-main p {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.blog-foot {
-  margin-top: 12px;
-  color: var(--profile-text-faint);
-  font-size: 13px;
-}
-
-.entry-actions {
+.moment-meta,
+.moment-footer,
+.blog-meta {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.moment-meta,
+.moment-footer {
+  justify-content: space-between;
+}
+
+.circle-badge,
+.blog-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--profile-accent-soft);
+  color: var(--profile-accent-text);
+  font-size: 12px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.circle-icon {
+  display: grid;
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--profile-surface);
+}
+
+.circle-icon img,
+.moment-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.entry-time,
+.moment-footer,
+.blog-meta {
+  color: var(--profile-subtle);
+  font-size: 12px;
+}
+
+.entry-time {
   white-space: nowrap;
 }
 
-.entry-arrow {
-  color: var(--profile-text-faint);
-  font-size: 13px;
-}
-
-.circle-badge {
-  width: fit-content;
-}
-
-.circle-badge__visual {
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
+.moment-preview,
+.blog-summary {
+  display: -webkit-box;
   overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 255, 255, 0.4);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
 }
 
-.circle-badge__visual.is-image {
-  background: rgba(255, 255, 255, 0.2);
+.moment-preview {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  -webkit-line-clamp: 3;
 }
 
-.circle-badge__image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.moment-images {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
 }
 
-.circle-badge__emoji {
+.moment-thumb {
+  position: relative;
+  width: clamp(52px, 18vw, 96px);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--profile-line);
+  border-radius: var(--profile-radius);
+  background: var(--profile-muted);
+}
+
+.thumb-more {
+  position: absolute;
+  inset: auto 4px 4px auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.8);
+  color: #fff;
   font-size: 12px;
-  line-height: 1;
 }
 
-.moment-top,
-.moment-foot {
-  align-items: center;
+.entry-cta,
+.text-link {
+  color: var(--profile-accent-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.list-tools {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 0 0;
+}
+
+.blog-link {
+  display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
 
-.moment-grid {
-  margin-top: 14px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.blog-copy {
+  min-width: 0;
+}
+
+.blog-copy h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.blog-summary {
+  max-width: 70ch;
+  margin: 5px 0 0;
+  color: var(--profile-subtle);
+  font-size: 14px;
+  -webkit-line-clamp: 2;
+}
+
+.blog-meta {
+  margin-top: 8px;
+}
+
+.blog-category {
+  background: var(--profile-muted);
+  color: var(--profile-subtle);
+}
+
+.blog-cover {
+  width: clamp(68px, 15vw, 104px);
+  aspect-ratio: 3 / 2;
+  flex-shrink: 0;
+  border: 1px solid var(--profile-line);
+  border-radius: var(--profile-radius);
+  object-fit: cover;
+}
+
+.blog-entry:has(.edit-link) .blog-link {
+  padding-bottom: 6px;
+}
+
+.edit-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin-bottom: 8px;
+}
+
+.profile-state,
+.list-feedback,
+.list-more {
+  margin: 0;
+  padding: 24px 8px;
+  color: var(--profile-subtle);
+  font-size: 14px;
+  text-align: center;
+}
+
+.identity-panel.profile-state,
+.list-feedback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 10px;
 }
 
-.moment-grid__image {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  border-radius: 14px;
-  object-fit: cover;
-  background: var(--profile-surface-muted);
+.list-feedback p,
+.profile-state p {
+  margin: 0;
 }
 
-.moment-foot {
-  margin-top: 14px;
-  font-size: 13px;
+.list-more {
+  padding-top: 8px;
 }
 
-.nav-list,
-.info-list {
-  flex-direction: column;
-  gap: 12px;
+button:focus-visible,
+a:focus-visible,
+.tab-panel:focus-visible {
+  outline: 2px solid var(--profile-accent-text);
+  outline-offset: 2px;
 }
 
-.nav-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--profile-border);
-  border-radius: 16px;
-  background: var(--profile-surface-muted);
-  color: var(--profile-text);
-  cursor: pointer;
-}
-
-.nav-item span {
-  color: var(--profile-text-faint);
-}
-
-.nav-item strong {
-  color: var(--profile-text);
-  font-size: 14px;
-}
-
-.nav-item--link strong {
-  color: var(--profile-accent-strong);
-}
-
-.info-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.info-row strong {
-  color: var(--profile-text);
-  text-align: right;
-  word-break: break-word;
-}
-
-.empty-state {
-  min-height: 188px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-align: center;
-  color: var(--profile-text-faint);
-}
-
-.load-more-row {
-  display: flex;
-  justify-content: center;
-  padding-top: 18px;
-  border-top: 1px solid var(--profile-border);
-}
-
-.load-more-btn {
-  min-height: 42px;
-  padding: 0 18px;
-  border: 1px solid var(--profile-border-strong);
-  border-radius: 999px;
-  background: var(--profile-surface-muted);
-  color: var(--profile-text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
-}
-
-.load-more-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  border-color: var(--profile-accent);
-}
-
-.load-more-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-@media (max-width: 1180px) {
-  .hero-main,
-  .profile-layout,
-  .blog-entry {
-    grid-template-columns: 1fr;
-  }
-
-  .entry-actions {
-    align-items: flex-start;
-  }
-
-  .blog-cover {
-    width: 100%;
-  }
-}
-
-@media (max-width: 768px) {
+@media (max-width: 560px) {
   .profile-main {
-    padding: 14px 14px 24px;
+    width: calc(100% - 24px);
   }
 
-  .hero-panel,
-  .content-panel,
-  .side-panel {
-    padding: 18px;
-    border-radius: 20px;
-  }
-
-  .identity-block {
+  .identity-name {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .hero-metrics,
-  .moment-grid {
-    grid-template-columns: 1fr;
+  .profile-tabs {
+    gap: 14px;
   }
 
-  .panel-head,
-  .panel-actions,
-  .moment-top,
-  .moment-foot,
-  .info-row {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .info-row strong {
-    text-align: left;
+  .moment-meta {
+    justify-content: flex-start;
   }
 }
 </style>

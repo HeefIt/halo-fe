@@ -7,10 +7,8 @@
         <div class="hero-copy">
           <div class="hero-kicker">
             <span class="hero-kicker__dot"></span>
-            <span>开发者社区</span>
+            <span>hcd-社区: 闲聊~分享~吐槽</span>
           </div>
-          <h1 id="community-page-title">圈子社区</h1>
-          <p>和志同道合的开发者交流、分享、成长。</p>
         </div>
 
         <div class="hero-stats" aria-label="社区统计">
@@ -28,7 +26,7 @@
             <strong>{{ activeAuthorCount }}</strong>
             <span>位发言者</span>
           </div>
-          <button type="button" class="hero-publish" @click="scrollToComposer">
+          <button type="button" class="hero-publish" aria-haspopup="dialog" @click="composerOpen = true">
             <span>发一条</span>
             <span class="hero-publish__plus">+</span>
           </button>
@@ -87,8 +85,16 @@
         </aside>
 
         <section class="community-stream" aria-label="社区动态">
-          <section ref="composerPanelRef" class="composer-card">
-            <div class="composer-card__accent"></div>
+          <el-dialog
+            v-model="composerOpen"
+            class="composer-dialog"
+            title="发布动态"
+            width="min(720px, calc(100% - 32px))"
+            align-center
+            :close-on-click-modal="false"
+            :close-on-press-escape="!composerBusy"
+            :show-close="!composerBusy"
+          >
             <div class="composer-card__head">
               <button type="button" class="composer-user" aria-label="查看我的资料" @click="goToOwnProfile">
                 <img v-if="userStore.userAvatar" :src="userStore.userAvatar" :alt="userStore.userName" class="avatar-image" />
@@ -106,7 +112,7 @@
               </div>
             </div>
 
-            <div class="composer-circle-picker" aria-label="选择发布圈子">
+            <div ref="composerCirclePickerRef" class="composer-circle-picker" aria-label="选择发布圈子">
               <button
                 v-for="circle in circles"
                 :key="`composer-${circle.id}`"
@@ -133,6 +139,8 @@
               class="composer-input"
               rows="4"
               maxlength="1200"
+              aria-label="动态内容"
+              :readonly="postingMoment"
               placeholder="分享一个问题、一个发现，或最近解决的 Bug..."
             ></textarea>
 
@@ -145,17 +153,17 @@
 
             <div class="composer-footer">
               <div class="composer-tools">
-                <button type="button" class="composer-tool" :disabled="uploadingImage" @click="pickImages">
+                <button type="button" class="composer-tool" :disabled="composerBusy" @click="pickImages">
                   <span class="composer-tool__icon">▧</span>
                   <span>{{ uploadingImage ? '图片上传中' : '添加图片' }}</span>
                 </button>
                 <span class="composer-helper">{{ momentForm.content.length }}/1200 · 最多 9 张图</span>
               </div>
-              <button type="button" class="publish-btn" :disabled="postingMoment" @click="submitMoment">
+              <button type="button" class="publish-btn" :disabled="composerBusy" @click="submitMoment">
                 {{ postingMoment ? '发布中...' : '发布动态' }}
               </button>
             </div>
-          </section>
+          </el-dialog>
 
           <div class="feed-search-row" role="search" aria-label="搜索社区帖子">
             <div class="feed-search">
@@ -284,7 +292,7 @@
               <span class="feed-state__sticker">✎</span>
               <strong>这里还没有动态</strong>
               <span>发第一条，让这个圈子热闹起来。</span>
-              <button type="button" class="empty-action" @click="scrollToComposer">去发一条</button>
+              <button type="button" class="empty-action" aria-haspopup="dialog" @click="composerOpen = true">去发一条</button>
             </div>
           </section>
         </section>
@@ -370,7 +378,8 @@ const router = useRouter()
 const themeStore = useThemeStore()
 const userStore = useUserStore()
 
-const composerPanelRef = ref(null)
+const composerOpen = ref(false)
+const composerCirclePickerRef = ref(null)
 const circles = ref([])
 const momentList = ref([])
 const postSearchQuery = ref('')
@@ -398,6 +407,7 @@ const hasMore = computed(() => momentList.value.length < totalMoments.value)
 const selectedCircle = computed(() => circles.value.find(circle => String(circle.id) === String(selectedCircleId.value)) || null)
 const composerCircle = computed(() => circles.value.find(circle => String(circle.id) === String(momentForm.circleId)) || circles.value[0] || null)
 const composerCircleName = computed(() => composerCircle.value?.circleName || '默认圈子')
+const composerBusy = computed(() => postingMoment.value || uploadingImage.value)
 const visibleMomentText = computed(() => `${momentList.value.length} 条动态正在显示`)
 const activeAuthorCount = computed(() => {
   const authorIds = new Set(
@@ -490,15 +500,8 @@ const getMomentMediaClass = (count) => {
   return 'count-4'
 }
 
-const scrollToComposer = () => {
-  composerPanelRef.value?.scrollIntoView({
-    behavior: 'smooth',
-    block: 'start'
-  })
-}
-
 const focusSelectedCircle = () => {
-  scrollToComposer()
+  composerCirclePickerRef.value?.querySelector('.composer-circle.active')?.focus()
 }
 
 const handlePostSearch = () => {
@@ -651,6 +654,8 @@ const removePicture = (index) => {
 }
 
 const submitMoment = async () => {
+  if (composerBusy.value) return
+
   if (!momentForm.content && !momentForm.pictures.length) {
     ElMessage.warning('请输入内容或上传图片后再发布')
     return
@@ -674,6 +679,7 @@ const submitMoment = async () => {
 
     momentForm.content = ''
     momentForm.pictures = []
+    composerOpen.value = false
     ElMessage.success('动态发布成功')
     await loadMoments(true)
   } catch (error) {
@@ -936,7 +942,6 @@ onMounted(async () => {
 
 .circle-rail,
 .community-pulse,
-.composer-card,
 .moment-card {
   min-width: 0;
 }
@@ -1132,22 +1137,12 @@ onMounted(async () => {
   min-width: 0;
 }
 
-.composer-card {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--community-line);
-  border-radius: var(--community-radius);
-  background: var(--community-panel);
-  box-shadow: var(--community-shadow);
-}
-
-.composer-card__accent {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 4px;
-  background: var(--community-coral);
+.community-stream :deep(.composer-dialog) {
+  --el-dialog-bg-color: var(--community-panel);
+  --el-dialog-border-radius: var(--community-radius);
+  --el-text-color-primary: var(--community-text);
+  --el-text-color-regular: var(--community-text-soft);
+  --el-color-info: var(--community-text-soft);
 }
 
 .composer-card__head {
@@ -2344,18 +2339,6 @@ textarea:focus-visible {
   background: transparent;
 }
 
-.composer-card {
-  border: 0;
-  border-bottom: 1px solid var(--community-line);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.composer-card__accent {
-  display: none;
-}
-
 .composer-card__head {
   padding: 0 0 10px;
 }
@@ -2621,6 +2604,7 @@ textarea:focus-visible {
 .feed-search-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 16px 0 0;
 }
@@ -2629,7 +2613,7 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   min-width: 0;
-  width: min(100%, 560px);
+  width: 100%;
   min-height: 42px;
   border: 1px solid var(--community-line);
   border-radius: 8px;
