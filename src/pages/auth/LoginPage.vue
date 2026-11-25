@@ -102,7 +102,7 @@ const handleLogin = async () => {
     })
 
     if (success) {
-      router.push('/home')
+      router.push({ name: 'QuestionBank' })
     }
   } catch (error) {
     console.error('登录失败:', error)

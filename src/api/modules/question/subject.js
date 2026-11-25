@@ -28,6 +28,7 @@ export function getSubjects(params) {
  * @param {Integer} params.subjectType 题目类型（1单选 2多选 3判断 4简答）
  * @param {Integer} params.categoryId 分类ID
  * @param {Array<Integer>} params.labelIds 标签ID列表
+ * @param {Integer} params.randomSeed 可选的随机顺序种子，同一轮翻页使用同一个值
  */
 export function getSubjectsForUser(params) {
   return request({

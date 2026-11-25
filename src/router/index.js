@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useUserStore } from '@/stores/modules/user'
-import Home from '@/pages/home/HomePage.vue'
 
 /**
  * 前端界面路由跳转
@@ -34,7 +33,7 @@ const routes = [
   {
     path: '/home',
     name: 'Home',
-    component: Home,
+    component: () => import('@/pages/home/HomePage.vue'),
     meta: { requiresAuth: true }
   },
   {
@@ -218,16 +217,16 @@ router.beforeEach(async (to, from, next) => {
     }
   }
   
-  // 如果已登录访问登录页，重定向到首页
+  // 已登录时访问认证页，进入题库
   if (userStore.isLoggedIn && (to.path === '/login' || to.path === '/register' || to.path === '/forgot-password')) {
-    next('/home')
+    next({ name: 'QuestionBank' })
     return
   }
   
   // 如果访问根路径，根据登录状态重定向
   if (to.path === '/') {
     if (userStore.isLoggedIn) {
-      next('/home')
+      next({ name: 'QuestionBank' })
     } else {
       next()
     }

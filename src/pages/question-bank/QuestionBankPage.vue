@@ -184,7 +184,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, provide, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
@@ -200,6 +200,14 @@ import ProblemList from '@/components/home/ProblemList.vue'
 const router = useRouter()
 const practiceStore = usePracticeStore()
 const themeStore = useThemeStore()
+
+// 只在同一次文档加载内恢复历史条目；整页刷新和新的导航条目都会换种子。
+const documentTimeOrigin = window.performance.timeOrigin
+const historyBrowse = window.history.state?.questionBankBrowse
+const restoredBrowse = historyBrowse?.documentTimeOrigin === documentTimeOrigin ? historyBrowse : null
+const randomSeed = restoredBrowse?.randomSeed ?? Math.floor(Math.random() * 0x80000000)
+let lastListRequest = 0
+let disposed = false
 
 const loading = ref(false)
 const showLabelRail = ref(false)
@@ -240,8 +248,8 @@ const isTypeSelected = reactive({
 const searchKeyword = ref('')
 
 const pagination = reactive({
-  pageNo: 1,
-  pageSize: 10,
+  pageNo: restoredBrowse?.pageNo ?? 1,
+  pageSize: restoredBrowse?.pageSize ?? 10,
   total: 0
 })
 
@@ -365,11 +373,8 @@ const activeFilterEntries = computed(() => {
   return list
 })
 
-/**
- * 将当前筛选条件持久化到本地，避免用户刷新后丢失上下文。
- */
-function saveFiltersToStorage() {
-  const filtersToSave = {
+function getFilterSnapshot() {
+  return {
     categoryId: filters.categoryId,
     labelIds: selectedLabelIds.value,
     subjectDifficult: filters.subjectDifficult,
@@ -379,21 +384,32 @@ function saveFiltersToStorage() {
     primaryCategoryId: selectedCategories.primary?.id,
     secondaryCategoryId: selectedCategories.secondary?.id
   }
+}
 
-  localStorage.setItem('homeFilters', JSON.stringify(filtersToSave))
+function saveFiltersToStorage() {
+  localStorage.setItem('homeFilters', JSON.stringify(getFilterSnapshot()))
+}
+
+function saveBrowseToHistory() {
+  window.history.replaceState({
+    ...window.history.state,
+    questionBankBrowse: {
+      documentTimeOrigin,
+      randomSeed,
+      pageNo: pagination.pageNo,
+      pageSize: pagination.pageSize,
+      filters: getFilterSnapshot()
+    }
+  }, '')
 }
 
 /**
- * 根据已保存的筛选条件恢复题库上下文，同时修复筛选按钮的选中状态。
+ * 返回历史条目时优先恢复该次浏览的筛选；新访问仍沿用本地筛选偏好。
  */
-async function restoreFiltersFromStorage() {
-  const savedFilters = localStorage.getItem('homeFilters')
-  if (!savedFilters) {
-    return
-  }
-
+async function restoreFilters() {
   try {
-    const parsedFilters = JSON.parse(savedFilters)
+    const parsedFilters = restoredBrowse?.filters ?? JSON.parse(localStorage.getItem('homeFilters'))
+    if (!parsedFilters) return
 
     filters.categoryId = parsedFilters.categoryId
     filters.subjectDifficult = parsedFilters.subjectDifficult
@@ -688,12 +704,17 @@ function handleTypeChange(type, isSelected) {
  * 根据当前筛选条件获取题目列表，并同步分页信息。
  */
 async function fetchSubjects() {
+  if (disposed || router.currentRoute.value.name !== 'QuestionBank') return
+
+  const requestId = ++lastListRequest
   loading.value = true
 
   try {
+    saveBrowseToHistory()
     const params = {
       pageNum: pagination.pageNo,
       pageSize: pagination.pageSize,
+      randomSeed,
       subjectName: searchKeyword.value || undefined,
       categoryId: filters.categoryId,
       labelIds_query: selectedLabelIds.value.length > 0 ? selectedLabelIds.value : undefined,
@@ -712,18 +733,24 @@ async function fetchSubjects() {
     })
 
     const res = await getSubjectsForUser(params)
-    if (res.code === 200) {
+    if (disposed || requestId !== lastListRequest) return
+
+    if (res?.success !== false && res?.code === 200) {
       problems.value = res.data.result || []
       pagination.total = res.data.total || 0
       pagination.pageNo = res.data.pageNo || 1
       pagination.pageSize = res.data.pageSize || pagination.pageSize
     } else {
-      ElMessage.error(res.message || '获取题目列表失败')
+      ElMessage.error(res?.message || '获取题目列表失败')
     }
   } catch (err) {
-    ElMessage.error(`获取题目列表失败: ${err.message}`)
+    if (!disposed && requestId === lastListRequest) {
+      ElMessage.error(`获取题目列表失败: ${err.message}`)
+    }
   } finally {
-    loading.value = false
+    if (!disposed && requestId === lastListRequest) {
+      loading.value = false
+    }
   }
 }
 
@@ -880,9 +907,13 @@ function getSubjectTypeLabel(type) {
 
 onMounted(async () => {
   await fetchCategories()
-  await restoreFiltersFromStorage()
+  await restoreFilters()
   updateBreadcrumb()
   await fetchSubjects()
+})
+
+onBeforeUnmount(() => {
+  disposed = true
 })
 
 provide('loading', loading)
