@@ -100,6 +100,11 @@
 
           <div class="partner-dock">
             <form class="partner-column partner-compose" @submit.prevent="sendMessage">
+              <label v-if="subjectContext && includeQuestionRecommendations" class="partner-check">
+                <input v-model="attachQuestion" type="checkbox" :disabled="busy">
+                随问题附带当前题目 #{{ subjectContext.resourceId }}（不含标答）
+              </label>
+              <small v-else-if="subjectContext">题库权限已关闭，当前题目不会发送。</small>
               <textarea
                   ref="inputRef"
                   v-model="draft"
@@ -195,6 +200,7 @@
 
 <script setup>
 import HaloSelect from '@/components/HaloSelect.vue'
+import {StudyStreamError} from '@/api/modules/ai/studyEventStream'
 import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef} from 'vue'
 import {ArrowRight, ArrowUp, ChatLineRound, Clock, Operation, Setting} from '@element-plus/icons-vue'
 import {useRoute} from 'vue-router'
@@ -252,6 +258,8 @@ const useStreaming = ref(true)
 const enableRag = ref(true)
 const includeRecentPractice = ref(true)
 const includeQuestionRecommendations = ref(true)
+const attachQuestion = ref(true)
+const attachedQuestion = computed(() => attachQuestion.value && includeQuestionRecommendations.value ? subjectContext.value : null)
 const timeRangeDays = ref(7)
 const knowledgeBaseId = ref('')
 const tracesBySession = reactive(new Map())
@@ -268,7 +276,6 @@ const knowledgeIdValid = computed(() => {
 
 const sourceSummary = computed(() => {
   const sources = []
-  if (includeQuestionRecommendations.value && subjectContext.value) sources.push(`当前题目 #${subjectContext.value.resourceId}`)
   if (includeRecentPractice.value) sources.push('练习记录')
   if (includeQuestionRecommendations.value) sources.push('题库')
   if (enableRag.value) sources.push('知识库')
@@ -368,7 +375,7 @@ const ask = async (text, retry = false, consumeDraft = false) => {
     const payload = {
       sessionId,
       goal,
-      ...subjectContext.value,
+      ...attachedQuestion.value,
       knowledgeBaseId: enableRag.value && knowledgeBaseId.value ? readStudyResourceId(knowledgeBaseId.value) : null,
       enableRag: enableRag.value,
       includeRecentPractice: includeRecentPractice.value,
@@ -437,7 +444,8 @@ const ask = async (text, retry = false, consumeDraft = false) => {
   } catch (error) {
     const stopped = error.name === 'AbortError'
     if (trace) trace.status = stopped ? 'stopped' : 'failed'
-    updateLastReply(stopped ? '已停止回复，可以使用原问题重试。' : '这次未能完成回答，可以使用原问题重试。', 'failed')
+    const failureText = error instanceof StudyStreamError ? error.message : '这次未能完成回答，可以使用原问题重试。'
+    updateLastReply(stopped ? '已停止回复，可以使用原问题重试。' : failureText, 'failed')
   } finally {
     isRunning.value = false
   }
