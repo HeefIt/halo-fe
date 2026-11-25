@@ -1,31 +1,38 @@
 <template>
   <div class="notice-management">
-    <div class="management-header">
+    <header class="management-header">
       <div class="header-info">
-        <h2>公告管理</h2>
+        <h1>公告管理</h1>
         <p>维护首页公告弹窗、公告入口和生效时间。</p>
       </div>
 
-      <div class="header-actions">
+      <button class="btn-accent" @click="handleAddNotice">新增公告</button>
+    </header>
+
+    <div class="header-actions admin-filters">
+      <div class="admin-field">
+        <label for="admin-filter-1">公告标题</label>
         <div class="search-input">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input v-model="searchKeyword" placeholder="搜索公告标题..." @keyup.enter="handleSearch" />
+          <input id="admin-filter-1" v-model="searchKeyword" placeholder="搜索公告标题..." @keyup.enter="handleSearch" />
         </div>
+      </div>
 
-        <select v-model="statusFilter" class="status-select" @change="handleSearch">
-          <option value="">全部状态</option>
-          <option :value="0">草稿</option>
-          <option :value="1">已发布</option>
-          <option :value="2">已下线</option>
-        </select>
+      <div class="admin-field">
+        <label for="admin-filter-2">状态</label>
+        <AdminSelect id="admin-filter-2" v-model="statusFilter" class="admin-status-select" @change="handleSearch" aria-label="状态">
+          <el-option value="" label="全部状态" />
+          <el-option :value="0" label="草稿" />
+          <el-option :value="1" label="已发布" />
+          <el-option :value="2" label="已下线" />
+        </AdminSelect>
+      </div>
 
-        <div class="action-buttons">
-          <button class="btn-secondary" @click="handleSearch">搜索</button>
-          <button class="btn-accent" @click="handleAddNotice">新增公告</button>
-        </div>
+      <div class="action-buttons">
+        <button class="btn-secondary" @click="handleSearch">搜索</button>
       </div>
     </div>
 
@@ -44,27 +51,24 @@
       </div>
     </div>
 
-    <div class="table-container" v-loading="loading">
+    <div class="table-container" tabindex="0" role="region" aria-label="公告列表" v-loading="loading">
       <table class="data-table">
         <thead>
           <tr>
-            <th>ID</th>
-            <th>公告信息</th>
-            <th>状态</th>
-            <th>展示配置</th>
-            <th>生效时间</th>
-            <th>排序</th>
-            <th>操作</th>
+            <th scope="col">公告信息</th>
+            <th scope="col">状态</th>
+            <th scope="col">展示配置</th>
+            <th scope="col">生效时间</th>
+            <th scope="col" class="numeric-col">排序</th>
+            <th scope="col">操作</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="notice in noticeList" :key="notice.id">
-            <td>
-              <span class="id-badge">#{{ notice.id }}</span>
-            </td>
+          <tr v-for="notice in listError ? [] : noticeList" :key="notice.id">
             <td>
               <div class="notice-title">{{ notice.title }}</div>
               <div class="notice-summary">{{ getSummary(notice.content) }}</div>
+              <span class="entity-id">#{{ notice.id }}</span>
             </td>
             <td>
               <span class="status-badge" :class="`is-${getStatusKey(notice.status)}`">
@@ -79,11 +83,11 @@
             </td>
             <td>
               <div class="time-range">
-                <span>{{ formatDateTime(notice.startTime) || '立即生效' }}</span>
-                <span>{{ formatDateTime(notice.endTime) || '长期有效' }}</span>
+                <span>{{ formatAdminDateTime(notice.startTime) || '立即生效' }}</span>
+                <span>{{ formatAdminDateTime(notice.endTime) || '长期有效' }}</span>
               </div>
             </td>
-            <td>
+            <td class="numeric-col">
               <span class="sort-badge">{{ notice.sort ?? 0 }}</span>
             </td>
             <td>
@@ -107,26 +111,27 @@
               </div>
             </td>
           </tr>
-          <tr v-if="!loading && noticeList.length === 0">
-            <td colspan="7" class="empty-cell">
-              暂无公告数据，先新增一条首页说明公告。
+          <tr v-if="!loading && (listError || noticeList.length === 0)">
+            <td colspan="6" class="empty-cell">
+              <div v-if="listError" class="admin-list-error" role="alert">{{ listError }} <button class="btn-secondary" @click="fetchNoticeList">重试</button></div>
+              <span v-else>{{ searchKeyword || statusFilter !== '' ? '没有符合筛选条件的公告。' : '暂无公告。' }}</span>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <div class="pagination-container" v-if="noticeList.length > 0">
+    <div class="pagination-container" v-if="!listError && noticeList.length > 0">
       <div class="pagination-info">
         显示 {{ (pagination.pageNum - 1) * pagination.pageSize + 1 }} -
         {{ Math.min(pagination.pageNum * pagination.pageSize, pagination.total) }} 条，共 {{ pagination.total }} 条
       </div>
       <div class="pagination-controls">
-        <select v-model="pagination.pageSize" class="page-size-select" @change="handleSizeChange">
-          <option :value="10">10条/页</option>
-          <option :value="20">20条/页</option>
-          <option :value="50">50条/页</option>
-        </select>
+        <AdminSelect v-model="pagination.pageSize" class="page-size-select" @change="handleSizeChange" aria-label="每页条数">
+          <el-option :value="10" label="10条/页" />
+          <el-option :value="20" label="20条/页" />
+          <el-option :value="50" label="50条/页" />
+        </AdminSelect>
         <div class="page-buttons">
           <button class="page-btn" :disabled="pagination.pageNum === 1" @click="handleCurrentChange(pagination.pageNum - 1)">上一页</button>
           <span class="page-info">{{ pagination.pageNum }} / {{ totalPages }}</span>
@@ -135,77 +140,73 @@
       </div>
     </div>
 
-    <transition name="modal">
-      <div v-if="showDialog" class="modal-overlay" @click.self="showDialog = false">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h3>{{ editingNotice ? '编辑公告' : '新增公告' }}</h3>
-            <button class="modal-close" @click="showDialog = false">×</button>
+    <el-dialog v-model="showDialog" :title="editingNotice ? '编辑公告' : '新增公告'" class="admin-dialog" width="740px" align-center destroy-on-close>
+
+      <div class="modal-body">
+        <div class="form-grid">
+          <h3 class="form-section">公告与生效时间</h3>
+          <div class="form-group form-group--full">
+            <label for="admin-field-noticemanagement-3">公告标题</label>
+            <input id="admin-field-noticemanagement-3" v-model="noticeForm.title" placeholder="请输入公告标题" />
           </div>
 
-          <div class="modal-body">
-            <div class="form-grid">
-              <div class="form-group form-group--full">
-                <label>公告标题</label>
-                <input v-model="noticeForm.title" placeholder="请输入公告标题" />
-              </div>
+          <div class="form-group">
+            <label for="admin-field-noticemanagement-4">状态</label>
+            <AdminSelect id="admin-field-noticemanagement-4" v-model="noticeForm.status" class="admin-status-select" aria-label="公告状态">
+              <el-option :value="0" label="草稿" />
+              <el-option :value="1" label="已发布" />
+              <el-option :value="2" label="已下线" />
+            </AdminSelect>
+          </div>
 
-              <div class="form-group">
-                <label>状态</label>
-                <select v-model="noticeForm.status">
-                  <option :value="0">草稿</option>
-                  <option :value="1">已发布</option>
-                  <option :value="2">已下线</option>
-                </select>
-              </div>
+          <div class="form-group">
+            <label for="admin-field-noticemanagement-5">排序值</label>
+            <input id="admin-field-noticemanagement-5" v-model.number="noticeForm.sort" type="number" min="0" placeholder="数值越大越靠前" />
+          </div>
 
-              <div class="form-group">
-                <label>排序值</label>
-                <input v-model.number="noticeForm.sort" type="number" min="0" placeholder="数值越大越靠前" />
-              </div>
+          <div class="form-group">
+            <label for="admin-field-noticemanagement-6">开始时间</label>
+            <input id="admin-field-noticemanagement-6" v-model="noticeForm.startTime" type="datetime-local" />
+          </div>
 
-              <div class="form-group">
-                <label>开始时间</label>
-                <input v-model="noticeForm.startTime" type="datetime-local" />
-              </div>
+          <div class="form-group">
+            <label for="admin-field-noticemanagement-7">结束时间</label>
+            <input id="admin-field-noticemanagement-7" v-model="noticeForm.endTime" type="datetime-local" />
+          </div>
 
-              <div class="form-group">
-                <label>结束时间</label>
-                <input v-model="noticeForm.endTime" type="datetime-local" />
-              </div>
-
-              <div class="form-group form-group--full">
-                <label>展示配置</label>
-                <div class="switch-row">
-                  <label class="switch-item">
-                    <input v-model="noticeForm.popupEnabled" type="checkbox" />
-                    <span>启用首页弹窗</span>
-                  </label>
-                  <label class="switch-item">
-                    <input v-model="noticeForm.iconEnabled" type="checkbox" />
-                    <span>启用头部/首页入口</span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="form-group form-group--full">
-                <label>公告内容</label>
-                <textarea v-model="noticeForm.content" rows="8" placeholder="支持粘贴 HTML，也支持直接输入纯文本说明"></textarea>
-              </div>
+          <h3 class="form-section">展示与正文</h3>
+          <div class="form-group form-group--full">
+            <label>展示配置</label>
+            <div class="switch-row">
+              <label class="switch-item">
+                <input v-model="noticeForm.popupEnabled" type="checkbox" />
+                <span>启用首页弹窗</span>
+              </label>
+              <label class="switch-item">
+                <input v-model="noticeForm.iconEnabled" type="checkbox" />
+                <span>启用头部/首页入口</span>
+              </label>
             </div>
           </div>
 
-          <div class="modal-footer">
-            <button class="btn-secondary" @click="showDialog = false">取消</button>
-            <button class="btn-primary" @click="saveNotice">保存</button>
+          <div class="form-group form-group--full">
+            <label for="admin-field-noticemanagement-8">公告内容</label>
+            <textarea id="admin-field-noticemanagement-8" v-model="noticeForm.content" rows="8" placeholder="支持粘贴 HTML，也支持直接输入纯文本说明"></textarea>
           </div>
         </div>
       </div>
-    </transition>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" @click="showDialog = false">取消</button>
+        <button class="btn-primary" @click="saveNotice">保存</button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
+import { formatAdminDateTime } from './adminDateTime'
+import AdminSelect from './AdminSelect.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -219,6 +220,7 @@ import {
 } from '@/api/modules/notice'
 
 const loading = ref(false)
+const listError = ref('')
 const showDialog = ref(false)
 const editingNotice = ref(null)
 const searchKeyword = ref('')
@@ -248,6 +250,7 @@ const totalPages = computed(() => Math.ceil(pagination.total / pagination.pageSi
 
 async function fetchNoticeList() {
   loading.value = true
+  listError.value = ''
   try {
     const res = await getNoticePage({
       pageNum: pagination.pageNum,
@@ -261,10 +264,10 @@ async function fetchNoticeList() {
       pagination.total = res.data?.total || 0
       return
     }
-    ElMessage.error(res.message || '获取公告列表失败')
+    listError.value = res.message || '获取公告列表失败'
   } catch (error) {
     console.error('获取公告列表失败:', error)
-    ElMessage.error('获取公告列表失败')
+    listError.value = '获取公告列表失败'
   } finally {
     loading.value = false
   }
@@ -344,6 +347,7 @@ async function saveNotice() {
 
 function publishNoticeHandler(notice) {
   ElMessageBox.confirm(`确定发布公告“${notice.title}”吗？`, '提示', {
+    customClass: 'admin-confirm',
     confirmButtonText: '发布',
     cancelButtonText: '取消',
     type: 'warning'
@@ -360,6 +364,7 @@ function publishNoticeHandler(notice) {
 
 function offlineNoticeHandler(notice) {
   ElMessageBox.confirm(`确定下线公告“${notice.title}”吗？`, '提示', {
+    customClass: 'admin-confirm',
     confirmButtonText: '下线',
     cancelButtonText: '取消',
     type: 'warning'
@@ -376,6 +381,7 @@ function offlineNoticeHandler(notice) {
 
 function deleteNoticeHandler(notice) {
   ElMessageBox.confirm(`确定删除公告“${notice.title}”吗？`, '提示', {
+    customClass: 'admin-confirm',
     confirmButtonText: '删除',
     cancelButtonText: '取消',
     type: 'warning'
@@ -417,23 +423,6 @@ function fillNoticeForm(notice) {
 
 function resetNoticeForm() {
   fillNoticeForm(null)
-}
-
-function formatDateTime(value) {
-  if (!value) {
-    return ''
-  }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
 }
 
 function formatDateTimeForInput(value) {
@@ -509,15 +498,15 @@ onMounted(() => {
   flex-wrap: wrap;
 }
 
-.header-info h2 {
+.header-info h1 {
   margin: 0 0 6px;
-  color: #ffffff;
+  color: var(--admin-text);
   font-size: 24px;
 }
 
 .header-info p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.56);
+  color: var(--admin-muted);
 }
 
 .header-actions {
@@ -526,17 +515,15 @@ onMounted(() => {
 }
 
 .search-input,
-.status-select,
 .page-size-select,
 .form-group input,
 .form-group select,
 .form-group textarea {
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.05);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
-.status-select option,
 .page-size-select option,
 .form-group select option {
   background: #0f172a;
@@ -547,7 +534,7 @@ onMounted(() => {
   align-items: center;
   min-width: 240px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
 }
 
 .search-input svg {
@@ -558,22 +545,20 @@ onMounted(() => {
   width: 100%;
   border: none;
   background: transparent;
-  color: #ffffff;
+  color: var(--admin-text);
   padding: 11px 8px;
   outline: none;
 }
 
-.status-select,
 .page-size-select,
 .form-group input,
 .form-group select,
 .form-group textarea {
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   padding: 11px 12px;
   outline: none;
 }
 
-.status-select,
 .page-size-select,
 .form-group select {
   min-width: 120px;
@@ -585,14 +570,14 @@ onMounted(() => {
 .action-btn,
 .page-btn {
   border: none;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   cursor: pointer;
   font-weight: 600;
 }
 
 .btn-primary,
 .btn-accent {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .btn-primary {
@@ -603,7 +588,7 @@ onMounted(() => {
 .btn-secondary {
   padding: 10px 18px;
   background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.76);
+  color: var(--admin-text);
 }
 
 .btn-accent {
@@ -627,22 +612,22 @@ onMounted(() => {
   display: grid;
   gap: 8px;
   padding: 18px 20px;
-  border-radius: 16px;
+  border-radius: var(--admin-radius-card);
 }
 
 .stat-value {
-  color: #ffffff;
+  color: var(--admin-text);
   font-size: 28px;
   font-weight: 700;
 }
 
 .stat-label {
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--admin-muted);
   font-size: 13px;
 }
 
 .table-container {
-  border-radius: 16px;
+  border-radius: var(--admin-radius-card);
   overflow: hidden;
 }
 
@@ -660,14 +645,14 @@ onMounted(() => {
 }
 
 .data-table th {
-  color: rgba(255, 255, 255, 0.48);
+  color: var(--admin-muted);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 
 .data-table td {
-  color: rgba(255, 255, 255, 0.86);
+  color: var(--admin-text);
   font-size: 14px;
 }
 
@@ -675,11 +660,10 @@ onMounted(() => {
   background: rgba(139, 92, 246, 0.05);
 }
 
-.id-badge,
 .sort-badge {
   display: inline-flex;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--admin-radius-control);
   background: rgba(148, 163, 184, 0.12);
   color: #e2e8f0;
   font-size: 12px;
@@ -687,23 +671,22 @@ onMounted(() => {
 }
 
 .notice-title {
-  color: #ffffff;
+  color: var(--admin-text);
   font-weight: 700;
 }
 
 .notice-summary {
   margin-top: 6px;
-  color: rgba(255, 255, 255, 0.48);
+  color: var(--admin-muted);
   line-height: 1.6;
 }
 
-.status-badge,
 .config-tag {
   display: inline-flex;
   align-items: center;
   min-height: 28px;
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: var(--admin-radius-control);
   font-size: 12px;
   font-weight: 700;
 }
@@ -725,7 +708,7 @@ onMounted(() => {
 
 .config-tag {
   background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--admin-muted);
 }
 
 .config-tag.enabled {
@@ -736,7 +719,7 @@ onMounted(() => {
 .time-range {
   display: grid;
   gap: 6px;
-  color: rgba(255, 255, 255, 0.66);
+  color: var(--admin-muted);
 }
 
 .action-buttons-cell {
@@ -778,12 +761,12 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 18px 20px;
-  border-radius: 14px;
+  border-radius: var(--admin-radius-card);
 }
 
 .pagination-info,
 .page-info {
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--admin-muted);
   font-size: 13px;
 }
 
@@ -791,61 +774,12 @@ onMounted(() => {
   min-height: 34px;
   padding: 0 12px;
   background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--admin-text);
 }
 
 .page-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;
-}
-
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.64);
-  backdrop-filter: blur(8px);
-}
-
-.modal-content {
-  width: min(760px, 100%);
-  max-height: 86vh;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
-  background: linear-gradient(180deg, #132238 0%, #0f172a 100%);
-  overflow: hidden;
-}
-
-.modal-header,
-.modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 20px;
-}
-
-.modal-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.modal-header h3 {
-  margin: 0;
-  color: #ffffff;
-}
-
-.modal-close {
-  width: 36px;
-  height: 36px;
-  border: none;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-  cursor: pointer;
-  font-size: 18px;
 }
 
 .modal-body {
@@ -870,7 +804,7 @@ onMounted(() => {
 }
 
 .form-group label {
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--admin-text);
   font-size: 13px;
   font-weight: 600;
 }
@@ -891,25 +825,15 @@ onMounted(() => {
   min-height: 42px;
   padding: 0 14px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   background: rgba(255, 255, 255, 0.04);
-  color: rgba(255, 255, 255, 0.84);
+  color: var(--admin-text);
 }
 
 .modal-footer {
   justify-content: flex-end;
   gap: 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
 }
 
 @media (max-width: 900px) {
@@ -925,9 +849,9 @@ onMounted(() => {
   }
 
   .search-input,
-  .status-select,
   .action-buttons {
     width: 100%;
   }
 }
+
 </style>

@@ -1,32 +1,42 @@
 <template>
   <div class="role-template-management">
-    <div class="management-header">
+    <header class="management-header">
       <div class="header-info">
-        <h2>角色模板管理</h2>
+        <h1>角色模板管理</h1>
         <p>维护角色对话的人设、提示词、变量配置与上下架状态。</p>
       </div>
 
-      <div class="header-actions">
+      <button class="btn-accent" @click="handleAddTemplate">新增角色</button>
+    </header>
+
+    <div class="header-actions admin-filters">
+      <div class="admin-field">
+        <label for="admin-filter-1">角色名称或标识</label>
         <div class="search-input">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input v-model="searchKeyword" placeholder="搜索角色名称或标识..." @keyup.enter="handleSearch" />
+          <input id="admin-filter-1" v-model="searchKeyword" placeholder="搜索角色名称或标识..." @keyup.enter="handleSearch" />
         </div>
+      </div>
 
-        <input v-model="categoryFilter" class="text-filter" placeholder="分类筛选，如 interview" @keyup.enter="handleSearch" />
+      <div class="admin-field">
+        <label for="admin-filter-2">分类</label>
+        <input id="admin-filter-2" v-model="categoryFilter" class="text-filter" placeholder="分类筛选，如 interview" @keyup.enter="handleSearch" />
+      </div>
 
-        <select v-model="statusFilter" class="status-select" @change="handleSearch">
-          <option value="">全部状态</option>
-          <option :value="1">启用中</option>
-          <option :value="0">已停用</option>
-        </select>
+      <div class="admin-field">
+        <label for="admin-filter-3">状态</label>
+        <AdminSelect id="admin-filter-3" v-model="statusFilter" class="admin-status-select" @change="handleSearch" aria-label="状态">
+          <el-option value="" label="全部状态" />
+          <el-option :value="1" label="启用中" />
+          <el-option :value="0" label="已停用" />
+        </AdminSelect>
+      </div>
 
-        <div class="action-buttons">
-          <button class="btn-secondary" @click="handleSearch">搜索</button>
-          <button class="btn-accent" @click="handleAddTemplate">新增角色</button>
-        </div>
+      <div class="action-buttons">
+        <button class="btn-secondary" @click="handleSearch">搜索</button>
       </div>
     </div>
 
@@ -45,25 +55,20 @@
       </div>
     </div>
 
-    <div class="table-container" v-loading="loading">
+    <div class="table-container" tabindex="0" role="region" aria-label="角色模板列表" v-loading="loading">
       <table class="data-table">
         <thead>
           <tr>
-            <th>ID</th>
-            <th>角色信息</th>
-            <th>分类/模型</th>
-            <th>提示词配置</th>
-            <th>变量配置</th>
-            <th>状态</th>
-            <th>更新时间</th>
-            <th>操作</th>
+            <th scope="col">角色信息</th>
+            <th scope="col">分类/模型</th>
+            <th scope="col">配置摘要</th>
+            <th scope="col">状态</th>
+            <th scope="col">更新时间</th>
+            <th scope="col">操作</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="template in templateList" :key="template.id">
-            <td>
-              <span class="id-badge">#{{ template.id }}</span>
-            </td>
+          <tr v-for="template in listError ? [] : templateList" :key="template.id">
             <td>
               <div class="role-main">
                 <div class="role-title-row">
@@ -74,6 +79,7 @@
                 </div>
                 <div class="role-key">{{ template.roleKey }}</div>
                 <div class="role-desc">{{ template.roleDesc || '暂无角色简介' }}</div>
+                <span class="entity-id">#{{ template.id }}</span>
               </div>
             </td>
             <td>
@@ -85,8 +91,7 @@
             </td>
             <td>
               <div class="prompt-preview">{{ getPreview(template.promptTemplate, 88) }}</div>
-            </td>
-            <td>
+
               <div class="schema-preview">{{ getSchemaPreview(template.variableSchemaJson) }}</div>
             </td>
             <td>
@@ -96,7 +101,7 @@
             </td>
             <td>
               <div class="meta-stack">
-                <span>{{ formatDateTime(template.updateTime) || '-' }}</span>
+                <span>{{ formatAdminDateTime(template.updateTime) || '-' }}</span>
                 <span>{{ template.updateBy || template.createdBy || 'system' }}</span>
               </div>
             </td>
@@ -121,26 +126,27 @@
               </div>
             </td>
           </tr>
-          <tr v-if="!loading && templateList.length === 0">
-            <td colspan="8" class="empty-cell">
-              暂无角色模板，先新增一个你想提供给用户使用的人设。
+          <tr v-if="!loading && (listError || templateList.length === 0)">
+            <td colspan="6" class="empty-cell">
+              <div v-if="listError" class="admin-list-error" role="alert">{{ listError }} <button class="btn-secondary" @click="fetchTemplateList">重试</button></div>
+              <span v-else>{{ searchKeyword || categoryFilter || statusFilter !== '' ? '没有符合筛选条件的角色模板。' : '暂无角色模板。' }}</span>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <div v-if="templateList.length > 0" class="pagination-container">
+    <div v-if="!listError && templateList.length > 0" class="pagination-container">
       <div class="pagination-info">
         显示 {{ (pagination.pageNum - 1) * pagination.pageSize + 1 }} -
         {{ Math.min(pagination.pageNum * pagination.pageSize, pagination.total) }} 条，共 {{ pagination.total }} 条
       </div>
       <div class="pagination-controls">
-        <select v-model="pagination.pageSize" class="page-size-select" @change="handleSizeChange">
-          <option :value="10">10条/页</option>
-          <option :value="20">20条/页</option>
-          <option :value="50">50条/页</option>
-        </select>
+        <AdminSelect v-model="pagination.pageSize" class="page-size-select" @change="handleSizeChange" aria-label="每页条数">
+          <el-option :value="10" label="10条/页" />
+          <el-option :value="20" label="20条/页" />
+          <el-option :value="50" label="50条/页" />
+        </AdminSelect>
         <div class="page-buttons">
           <button class="page-btn" :disabled="pagination.pageNum === 1" @click="handleCurrentChange(pagination.pageNum - 1)">上一页</button>
           <span class="page-info">{{ pagination.pageNum }} / {{ totalPages }}</span>
@@ -149,113 +155,110 @@
       </div>
     </div>
 
-    <transition name="modal">
-      <div v-if="showDialog" class="modal-overlay" @click.self="showDialog = false">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h3>{{ editingTemplate ? '编辑角色模板' : '新增角色模板' }}</h3>
-            <button class="modal-close" @click="showDialog = false">×</button>
+    <el-dialog v-model="showDialog" :title="editingTemplate ? '编辑角色模板' : '新增角色模板'" class="admin-dialog" width="840px" align-center destroy-on-close>
+
+      <div class="modal-body">
+        <div class="form-notice">
+          <strong>填写建议</strong>
+          <p><span>必填：</span>角色标识、角色名称、角色提示词。</p>
+          <p><span>建议填写：</span>角色简介、角色分类、开场白，这三项会直接影响前台选择体验。</p>
+          <p><span>可选：</span>头像标识、变量配置 JSON、默认模型、温度、排序；不填会自动给默认值。</p>
+        </div>
+
+        <div class="form-grid">
+          <h3 class="form-section">基本信息与状态</h3>
+          <div class="form-group">
+            <label for="admin-field-roletemplatemanagement-4">角色标识 <span class="label-required">*</span></label>
+            <input id="admin-field-roletemplatemanagement-4" v-model.trim="templateForm.roleKey" placeholder="例如：java_interviewer" />
           </div>
 
-          <div class="modal-body">
-            <div class="form-notice">
-              <strong>填写建议</strong>
-              <p><span>必填：</span>角色标识、角色名称、角色提示词。</p>
-              <p><span>建议填写：</span>角色简介、角色分类、开场白，这三项会直接影响前台选择体验。</p>
-              <p><span>可选：</span>头像标识、变量配置 JSON、默认模型、温度、排序；不填会自动给默认值。</p>
-            </div>
+          <div class="form-group">
+            <label for="admin-field-roletemplatemanagement-5">角色名称 <span class="label-required">*</span></label>
+            <input id="admin-field-roletemplatemanagement-5" v-model.trim="templateForm.roleName" placeholder="例如：Java面试官" />
+          </div>
 
-            <div class="form-grid">
-              <div class="form-group">
-                <label>角色标识 <span class="label-required">*</span></label>
-                <input v-model.trim="templateForm.roleKey" placeholder="例如：java_interviewer" />
-              </div>
+          <div class="form-group">
+            <label for="admin-field-roletemplatemanagement-6">角色分类 <span class="label-soft">(建议)</span></label>
+            <input id="admin-field-roletemplatemanagement-6" v-model.trim="templateForm.roleCategory" placeholder="例如：interview / companion" />
+          </div>
 
-              <div class="form-group">
-                <label>角色名称 <span class="label-required">*</span></label>
-                <input v-model.trim="templateForm.roleName" placeholder="例如：Java面试官" />
-              </div>
+          <div class="form-group">
+            <label for="admin-field-roletemplatemanagement-7">头像标识 <span class="label-soft">(可选)</span></label>
+            <input id="admin-field-roletemplatemanagement-7" v-model.trim="templateForm.avatar" placeholder="例如：INT / GF / ENG" />
+          </div>
 
-              <div class="form-group">
-                <label>角色分类 <span class="label-soft">(建议)</span></label>
-                <input v-model.trim="templateForm.roleCategory" placeholder="例如：interview / companion" />
-              </div>
+          <div class="form-group">
+            <label for="admin-field-roletemplatemanagement-8">默认模型 <span class="label-soft">(可选)</span></label>
+            <input id="admin-field-roletemplatemanagement-8" v-model.trim="templateForm.defaultModel" placeholder="例如：deepseek-chat" />
+          </div>
 
-              <div class="form-group">
-                <label>头像标识 <span class="label-soft">(可选)</span></label>
-                <input v-model.trim="templateForm.avatar" placeholder="例如：INT / GF / ENG" />
-              </div>
+          <div class="form-group">
+            <label for="admin-field-roletemplatemanagement-9">温度参数 <span class="label-soft">(可选)</span></label>
+            <input id="admin-field-roletemplatemanagement-9" v-model.number="templateForm.temperature" type="number" min="0" max="2" step="0.01" />
+          </div>
 
-              <div class="form-group">
-                <label>默认模型 <span class="label-soft">(可选)</span></label>
-                <input v-model.trim="templateForm.defaultModel" placeholder="例如：deepseek-chat" />
-              </div>
+          <div class="form-group">
+            <label for="admin-field-roletemplatemanagement-10">排序值</label>
+            <input id="admin-field-roletemplatemanagement-10" v-model.number="templateForm.sortNo" type="number" min="0" />
+          </div>
 
-              <div class="form-group">
-                <label>温度参数 <span class="label-soft">(可选)</span></label>
-                <input v-model.number="templateForm.temperature" type="number" min="0" max="2" step="0.01" />
-              </div>
+          <div class="form-group">
+            <label for="admin-field-roletemplatemanagement-11">状态</label>
+            <AdminSelect id="admin-field-roletemplatemanagement-11" v-model="templateForm.status" class="admin-status-select" aria-label="模板状态">
+              <el-option :value="1" label="启用" />
+              <el-option :value="0" label="停用" />
+            </AdminSelect>
+          </div>
 
-              <div class="form-group">
-                <label>排序值</label>
-                <input v-model.number="templateForm.sortNo" type="number" min="0" />
-              </div>
-
-              <div class="form-group">
-                <label>状态</label>
-                <select v-model="templateForm.status">
-                  <option :value="1">启用</option>
-                  <option :value="0">停用</option>
-                </select>
-              </div>
-
-              <div class="form-group form-group--full">
-                <label>模板类型</label>
-                <div class="switch-row">
-                  <label class="switch-item">
-                    <input v-model="templateForm.isSystem" :true-value="1" :false-value="0" type="checkbox" />
-                    <span>系统预设模板</span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="form-group form-group--full">
-                <label>角色简介 <span class="label-soft">(建议)</span></label>
-                <textarea v-model.trim="templateForm.roleDesc" rows="3" placeholder="用于前台列表展示的简短介绍"></textarea>
-              </div>
-
-              <div class="form-group form-group--full">
-                <label>角色提示词 <span class="label-required">*</span></label>
-                <textarea v-model="templateForm.promptTemplate" rows="10" placeholder="输入该角色的核心系统提示词"></textarea>
-              </div>
-
-              <div class="form-group form-group--full">
-                <label>开场白 <span class="label-soft">(建议)</span></label>
-                <textarea v-model="templateForm.openingMessage" rows="4" placeholder="会话创建后自动发送给用户的第一句话"></textarea>
-              </div>
-
-              <div class="form-group form-group--full">
-                <label>变量配置 JSON <span class="label-soft">(可选)</span></label>
-                <textarea
-                  v-model="templateForm.variableSchemaJson"
-                  rows="8"
-                  placeholder='示例：[{"key":"job","label":"目标岗位","type":"select","required":true}]'
-                ></textarea>
-              </div>
+          <div class="form-group form-group--full">
+            <label>模板类型</label>
+            <div class="switch-row">
+              <label class="switch-item">
+                <input v-model="templateForm.isSystem" :true-value="1" :false-value="0" type="checkbox" />
+                <span>系统预设模板</span>
+              </label>
             </div>
           </div>
 
-          <div class="modal-footer">
-            <button class="btn-secondary" @click="showDialog = false">取消</button>
-            <button class="btn-primary" @click="saveTemplate">保存</button>
+          <div class="form-group form-group--full">
+            <label for="admin-field-roletemplatemanagement-12">角色简介 <span class="label-soft">(建议)</span></label>
+            <textarea id="admin-field-roletemplatemanagement-12" v-model.trim="templateForm.roleDesc" rows="3" placeholder="用于前台列表展示的简短介绍"></textarea>
+          </div>
+
+          <h3 class="form-section">提示词</h3>
+          <div class="form-group form-group--full">
+            <label for="admin-field-roletemplatemanagement-13">角色提示词 <span class="label-required">*</span></label>
+            <textarea id="admin-field-roletemplatemanagement-13" v-model="templateForm.promptTemplate" rows="10" placeholder="输入该角色的核心系统提示词"></textarea>
+          </div>
+
+          <div class="form-group form-group--full">
+            <label for="admin-field-roletemplatemanagement-14">开场白 <span class="label-soft">(建议)</span></label>
+            <textarea id="admin-field-roletemplatemanagement-14" v-model="templateForm.openingMessage" rows="4" placeholder="会话创建后自动发送给用户的第一句话"></textarea>
+          </div>
+
+          <h3 class="form-section">变量</h3>
+          <div class="form-group form-group--full">
+            <label for="admin-field-roletemplatemanagement-15">变量配置 JSON <span class="label-soft">(可选)</span></label>
+            <textarea id="admin-field-roletemplatemanagement-15"
+              v-model="templateForm.variableSchemaJson"
+              rows="8"
+              placeholder='示例：[{"key":"job","label":"目标岗位","type":"select","required":true}]'
+            ></textarea>
           </div>
         </div>
       </div>
-    </transition>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" @click="showDialog = false">取消</button>
+        <button class="btn-primary" @click="saveTemplate">保存</button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
+import { formatAdminDateTime } from './adminDateTime'
+import AdminSelect from './AdminSelect.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -269,6 +272,7 @@ import {
 } from '@/api/modules/ai/roleAdmin'
 
 const loading = ref(false)
+const listError = ref('')
 const showDialog = ref(false)
 const editingTemplate = ref(null)
 const searchKeyword = ref('')
@@ -304,6 +308,7 @@ const totalPages = computed(() => Math.ceil(pagination.total / pagination.pageSi
 
 async function fetchTemplateList() {
   loading.value = true
+  listError.value = ''
   try {
     const res = await getRoleTemplatePage({
       pageNum: pagination.pageNum,
@@ -318,10 +323,10 @@ async function fetchTemplateList() {
       pagination.total = res.data?.total || 0
       return
     }
-    ElMessage.error(res.message || '获取角色模板列表失败')
+    listError.value = res.message || '获取角色模板列表失败'
   } catch (error) {
     console.error('获取角色模板列表失败:', error)
-    ElMessage.error('获取角色模板列表失败')
+    listError.value = '获取角色模板列表失败'
   } finally {
     loading.value = false
   }
@@ -409,6 +414,7 @@ async function saveTemplate() {
 
 function enableTemplateHandler(template) {
   ElMessageBox.confirm(`确定启用角色“${template.roleName}”吗？`, '提示', {
+    customClass: 'admin-confirm',
     confirmButtonText: '启用',
     cancelButtonText: '取消',
     type: 'warning'
@@ -425,6 +431,7 @@ function enableTemplateHandler(template) {
 
 function disableTemplateHandler(template) {
   ElMessageBox.confirm(`确定停用角色“${template.roleName}”吗？`, '提示', {
+    customClass: 'admin-confirm',
     confirmButtonText: '停用',
     cancelButtonText: '取消',
     type: 'warning'
@@ -441,6 +448,7 @@ function disableTemplateHandler(template) {
 
 function deleteTemplateHandler(template) {
   ElMessageBox.confirm(`确定删除角色“${template.roleName}”吗？删除后前台将不可继续新建此角色会话。`, '提示', {
+    customClass: 'admin-confirm',
     confirmButtonText: '删除',
     cancelButtonText: '取消',
     type: 'warning'
@@ -491,23 +499,6 @@ function fillTemplateForm(template) {
 
 function resetTemplateForm() {
   fillTemplateForm(null)
-}
-
-function formatDateTime(value) {
-  if (!value) {
-    return ''
-  }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
 }
 
 function getPreview(value, limit = 80) {
@@ -591,15 +582,15 @@ onMounted(() => {
   flex-wrap: wrap;
 }
 
-.header-info h2 {
+.header-info h1 {
   margin: 0 0 6px;
-  color: #ffffff;
+  color: var(--admin-text);
   font-size: 24px;
 }
 
 .header-info p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.56);
+  color: var(--admin-muted);
 }
 
 .header-actions {
@@ -609,17 +600,15 @@ onMounted(() => {
 
 .search-input,
 .text-filter,
-.status-select,
 .page-size-select,
 .form-group input,
 .form-group select,
 .form-group textarea {
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.05);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
-.status-select option,
 .page-size-select option,
 .form-group select option {
   background: #0f172a;
@@ -630,7 +619,7 @@ onMounted(() => {
   align-items: center;
   min-width: 240px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
 }
 
 .search-input svg {
@@ -646,17 +635,16 @@ onMounted(() => {
   width: 100%;
   border: none;
   background: transparent;
-  color: #ffffff;
+  color: var(--admin-text);
   padding: 11px 8px;
 }
 
 .text-filter,
-.status-select,
 .page-size-select,
 .form-group input,
 .form-group select,
 .form-group textarea {
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   padding: 11px 12px;
 }
 
@@ -664,7 +652,6 @@ onMounted(() => {
   min-width: 160px;
 }
 
-.status-select,
 .page-size-select,
 .form-group select {
   min-width: 120px;
@@ -676,14 +663,14 @@ onMounted(() => {
 .action-btn,
 .page-btn {
   border: none;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   cursor: pointer;
   font-weight: 600;
 }
 
 .btn-primary,
 .btn-accent {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .btn-primary {
@@ -694,7 +681,7 @@ onMounted(() => {
 .btn-secondary {
   padding: 10px 18px;
   background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.76);
+  color: var(--admin-text);
 }
 
 .btn-accent {
@@ -718,22 +705,22 @@ onMounted(() => {
   display: grid;
   gap: 8px;
   padding: 18px 20px;
-  border-radius: 16px;
+  border-radius: var(--admin-radius-card);
 }
 
 .stat-value {
-  color: #ffffff;
+  color: var(--admin-text);
   font-size: 28px;
   font-weight: 700;
 }
 
 .stat-label {
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--admin-muted);
   font-size: 13px;
 }
 
 .table-container {
-  border-radius: 16px;
+  border-radius: var(--admin-radius-card);
   overflow: hidden;
 }
 
@@ -751,29 +738,19 @@ onMounted(() => {
 }
 
 .data-table th {
-  color: rgba(255, 255, 255, 0.48);
+  color: var(--admin-muted);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 
 .data-table td {
-  color: rgba(255, 255, 255, 0.86);
+  color: var(--admin-text);
   font-size: 14px;
 }
 
 .data-table tbody tr:hover {
   background: rgba(45, 212, 191, 0.06);
-}
-
-.id-badge {
-  display: inline-flex;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.12);
-  color: #e2e8f0;
-  font-size: 12px;
-  font-weight: 700;
 }
 
 .role-main,
@@ -788,7 +765,7 @@ onMounted(() => {
 }
 
 .role-name {
-  color: #ffffff;
+  color: var(--admin-text);
   font-weight: 700;
   font-size: 15px;
 }
@@ -802,24 +779,23 @@ onMounted(() => {
 .role-desc,
 .prompt-preview,
 .schema-preview {
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--admin-muted);
   line-height: 1.6;
 }
 
-.system-tag,
-.status-badge {
+.system-tag {
   display: inline-flex;
   align-items: center;
   min-height: 28px;
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: var(--admin-radius-control);
   font-size: 12px;
   font-weight: 700;
 }
 
 .system-tag {
   background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.56);
+  color: var(--admin-muted);
 }
 
 .system-tag.active {
@@ -876,12 +852,12 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 18px 20px;
-  border-radius: 14px;
+  border-radius: var(--admin-radius-card);
 }
 
 .pagination-info,
 .page-info {
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--admin-muted);
   font-size: 13px;
 }
 
@@ -889,61 +865,12 @@ onMounted(() => {
   min-height: 34px;
   padding: 0 12px;
   background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--admin-text);
 }
 
 .page-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;
-}
-
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.64);
-  backdrop-filter: blur(8px);
-}
-
-.modal-content {
-  width: min(880px, 100%);
-  max-height: 86vh;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
-  background: linear-gradient(180deg, #132238 0%, #0f172a 100%);
-  overflow: hidden;
-}
-
-.modal-header,
-.modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 20px;
-}
-
-.modal-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.modal-header h3 {
-  margin: 0;
-  color: #ffffff;
-}
-
-.modal-close {
-  width: 36px;
-  height: 36px;
-  border: none;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-  cursor: pointer;
-  font-size: 18px;
 }
 
 .modal-body {
@@ -959,17 +886,17 @@ onMounted(() => {
   padding: 14px 16px;
   border: 1px solid rgba(45, 212, 191, 0.18);
   background: rgba(45, 212, 191, 0.06);
-  border-radius: 12px;
+  border-radius: var(--admin-radius-card);
 }
 
 .form-notice strong {
-  color: #ffffff;
+  color: var(--admin-text);
   font-size: 14px;
 }
 
 .form-notice p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--admin-text);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -995,7 +922,7 @@ onMounted(() => {
 }
 
 .form-group label {
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--admin-text);
   font-size: 13px;
   font-weight: 600;
 }
@@ -1005,7 +932,7 @@ onMounted(() => {
 }
 
 .label-soft {
-  color: rgba(255, 255, 255, 0.42);
+  color: var(--admin-muted);
   font-size: 12px;
   font-weight: 500;
 }
@@ -1026,25 +953,15 @@ onMounted(() => {
   min-height: 42px;
   padding: 0 14px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   background: rgba(255, 255, 255, 0.04);
-  color: rgba(255, 255, 255, 0.84);
+  color: var(--admin-text);
 }
 
 .modal-footer {
   justify-content: flex-end;
   gap: 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
 }
 
 @media (max-width: 1100px) {
@@ -1061,9 +978,9 @@ onMounted(() => {
 
   .search-input,
   .text-filter,
-  .status-select,
   .action-buttons {
     width: 100%;
   }
 }
+
 </style>

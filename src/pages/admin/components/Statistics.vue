@@ -2,7 +2,7 @@
   <div class="statistics-page">
     <div class="management-header">
       <div class="header-info">
-        <h2>数据统计</h2>
+        <h1>数据统计</h1>
         <p>系统运营数据概览与趋势分析</p>
       </div>
     </div>
@@ -18,7 +18,7 @@
           </svg>
         </div>
         <div class="stat-content">
-          <span class="stat-value">{{ animatedStats.totalUsers }}</span>
+          <span class="stat-value">{{ stats?.totalUsers ?? '—' }}</span>
           <span class="stat-label">总用户数</span>
         </div>
         <div class="stat-trend up">
@@ -40,7 +40,7 @@
           </svg>
         </div>
         <div class="stat-content">
-          <span class="stat-value">{{ animatedStats.totalProblems }}</span>
+          <span class="stat-value">{{ stats?.totalProblems ?? '—' }}</span>
           <span class="stat-label">题目总数</span>
         </div>
         <div class="stat-trend neutral">
@@ -61,7 +61,7 @@
           </svg>
         </div>
         <div class="stat-content">
-          <span class="stat-value">{{ animatedStats.onlineUsers }}</span>
+          <span class="stat-value">{{ stats?.onlineUsers ?? '—' }}</span>
           <span class="stat-label">在线用户</span>
         </div>
         <div class="stat-indicator">
@@ -77,7 +77,7 @@
           </svg>
         </div>
         <div class="stat-content">
-          <span class="stat-value">{{ animatedStats.totalSubmissions }}</span>
+          <span class="stat-value">{{ stats?.totalSubmissions ?? '—' }}</span>
           <span class="stat-label">总提交数</span>
         </div>
         <div class="stat-trend neutral">
@@ -109,6 +109,7 @@
               :key="period.value"
               class="tab-btn"
               :class="{ active: userTrendDays === period.value }"
+              :aria-pressed="userTrendDays === period.value"
               @click="userTrendDays = period.value; fetchUserGrowthTrend()"
             >
               {{ period.label }}
@@ -132,6 +133,7 @@
               :key="period.value"
               class="tab-btn"
               :class="{ active: submissionTrendDays === period.value }"
+              :aria-pressed="submissionTrendDays === period.value"
               @click="submissionTrendDays = period.value; fetchSubmissionTrend()"
             >
               {{ period.label }}
@@ -145,7 +147,7 @@
     <div class="bottom-grid">
       <div class="info-card">
         <div class="info-header">
-          <h3>热门题目 TOP 5</h3>
+          <h2>热门题目 TOP 5</h2>
           <span class="badge">本周</span>
         </div>
         <div class="ranking-list">
@@ -159,7 +161,7 @@
 
       <div class="info-card">
         <div class="info-header">
-          <h3>活跃用户 TOP 5</h3>
+          <h2>活跃用户 TOP 5</h2>
           <span class="badge">本周</span>
         </div>
         <div class="user-list">
@@ -178,7 +180,7 @@
 
       <div class="info-card">
         <div class="info-header">
-          <h3>系统状态</h3>
+          <h2>系统状态</h2>
           <span class="status-badge online">
             <span class="status-dot"></span>
             实时数据
@@ -187,7 +189,7 @@
         <div class="status-list">
           <div class="status-item">
             <span class="status-label">当前在线用户</span>
-            <span class="status-value good">{{ animatedStats.onlineUsers }}</span>
+            <span class="status-value good">{{ stats?.onlineUsers ?? '—' }}</span>
           </div>
           <div class="status-item">
             <span class="status-label">近{{ userTrendDays }}日新增用户</span>
@@ -212,24 +214,13 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
+import { readAdminChartColors, useAdminChartResize } from './adminCharts'
 import { getStatistics, getUserGrowthTrend, getSubmissionTrend, getTopProblems, getActiveUsers } from '@/api/modules/question/subject'
 import { ElMessage } from 'element-plus'
 
-const stats = ref({
-  totalUsers: 0,
-  totalProblems: 0,
-  onlineUsers: 0,
-  totalSubmissions: 0
-})
-
-const animatedStats = reactive({
-  totalUsers: 0,
-  totalProblems: 0,
-  onlineUsers: 0,
-  totalSubmissions: 0
-})
+const stats = ref(null)
 
 const periodOptions = [
   { label: '7天', value: 7 },
@@ -244,7 +235,6 @@ const submissionChartContainer = ref(null)
 
 let userChart = null
 let submissionChart = null
-let animationTimer = null
 
 const topProblems = ref([])
 const activeUsers = ref([])
@@ -274,34 +264,11 @@ const getAvatarColor = (index) => {
   return colors[index % colors.length]
 }
 
-const animateValue = (key, target) => {
-  const duration = 1500
-  const start = animatedStats[key]
-  const startTime = performance.now()
-  
-  const animate = (currentTime) => {
-    const elapsed = currentTime - startTime
-    const progress = Math.min(elapsed / duration, 1)
-    const easeOut = 1 - Math.pow(1 - progress, 3)
-    animatedStats[key] = Math.floor(start + (target - start) * easeOut)
-    
-    if (progress < 1) {
-      requestAnimationFrame(animate)
-    }
-  }
-  
-  requestAnimationFrame(animate)
-}
-
 const fetchStatistics = async () => {
   try {
     const res = await getStatistics()
     if (res.code === 200) {
       stats.value = res.data
-      animateValue('totalUsers', res.data.totalUsers || 0)
-      animateValue('totalProblems', res.data.totalProblems || 0)
-      animateValue('onlineUsers', res.data.onlineUsers || 0)
-      animateValue('totalSubmissions', res.data.totalSubmissions || 0)
     } else {
       ElMessage.error(res.message || '获取统计数据失败')
     }
@@ -312,8 +279,10 @@ const fetchStatistics = async () => {
 }
 
 const fetchUserGrowthTrend = async () => {
+  const days = userTrendDays.value
   try {
-    const res = await getUserGrowthTrend(userTrendDays.value)
+    const res = await getUserGrowthTrend(days)
+    if (days !== userTrendDays.value) return
     if (res.code === 200) {
       userTrendData.value = res.data || []
       renderUserGrowthChart(res.data)
@@ -321,14 +290,17 @@ const fetchUserGrowthTrend = async () => {
       ElMessage.error(res.message || '获取用户增长趋势失败')
     }
   } catch (error) {
+    if (days !== userTrendDays.value) return
     console.error('获取用户增长趋势失败:', error)
     ElMessage.error('获取用户增长趋势失败')
   }
 }
 
 const fetchSubmissionTrend = async () => {
+  const days = submissionTrendDays.value
   try {
-    const res = await getSubmissionTrend(submissionTrendDays.value)
+    const res = await getSubmissionTrend(days)
+    if (days !== submissionTrendDays.value) return
     if (res.code === 200) {
       submissionTrendData.value = res.data || []
       renderSubmissionTrendChart(res.data)
@@ -336,6 +308,7 @@ const fetchSubmissionTrend = async () => {
       ElMessage.error(res.message || '获取题目提交趋势失败')
     }
   } catch (error) {
+    if (days !== submissionTrendDays.value) return
     console.error('获取题目提交趋势失败:', error)
     ElMessage.error('获取题目提交趋势失败')
   }
@@ -384,17 +357,18 @@ const renderUserGrowthChart = (trendData) => {
   if (userChart) userChart.dispose()
   
   userChart = echarts.init(userChartContainer.value)
+  const colors = readAdminChartColors(userChartContainer.value)
   userChart.setOption({
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(30, 41, 59, 0.95)',
-      borderColor: 'rgba(255, 255, 255, 0.1)',
-      textStyle: { color: '#fff' },
+      backgroundColor: colors.surface,
+      borderColor: colors.line,
+      textStyle: { color: colors.text },
       axisPointer: { type: 'cross' }
     },
     legend: {
       data: ['新增用户', '累计用户'],
-      textStyle: { color: 'rgba(255, 255, 255, 0.6)' },
+      textStyle: { color: colors.muted },
       top: 0
     },
     grid: {
@@ -407,8 +381,8 @@ const renderUserGrowthChart = (trendData) => {
     xAxis: {
       type: 'category',
       data: dates,
-      axisLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.1)' } },
-      axisLabel: { color: 'rgba(255, 255, 255, 0.5)' }
+      axisLine: { lineStyle: { color: colors.line } },
+      axisLabel: { color: colors.muted }
     },
     yAxis: [
       {
@@ -416,8 +390,8 @@ const renderUserGrowthChart = (trendData) => {
         name: '新增',
         position: 'left',
         axisLine: { show: false },
-        splitLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.05)' } },
-        axisLabel: { color: 'rgba(255, 255, 255, 0.5)' }
+        splitLine: { lineStyle: { color: colors.line } },
+        axisLabel: { color: colors.muted }
       },
       {
         type: 'value',
@@ -425,7 +399,7 @@ const renderUserGrowthChart = (trendData) => {
         position: 'right',
         axisLine: { show: false },
         splitLine: { show: false },
-        axisLabel: { color: 'rgba(255, 255, 255, 0.5)' }
+        axisLabel: { color: colors.muted }
       }
     ],
     series: [
@@ -478,17 +452,18 @@ const renderSubmissionTrendChart = (trendData) => {
   if (submissionChart) submissionChart.dispose()
   
   submissionChart = echarts.init(submissionChartContainer.value)
+  const colors = readAdminChartColors(submissionChartContainer.value)
   submissionChart.setOption({
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(30, 41, 59, 0.95)',
-      borderColor: 'rgba(255, 255, 255, 0.1)',
-      textStyle: { color: '#fff' },
+      backgroundColor: colors.surface,
+      borderColor: colors.line,
+      textStyle: { color: colors.text },
       axisPointer: { type: 'cross' }
     },
     legend: {
       data: ['日均提交', '累计提交'],
-      textStyle: { color: 'rgba(255, 255, 255, 0.6)' },
+      textStyle: { color: colors.muted },
       top: 0
     },
     grid: {
@@ -501,8 +476,8 @@ const renderSubmissionTrendChart = (trendData) => {
     xAxis: {
       type: 'category',
       data: dates,
-      axisLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.1)' } },
-      axisLabel: { color: 'rgba(255, 255, 255, 0.5)' }
+      axisLine: { lineStyle: { color: colors.line } },
+      axisLabel: { color: colors.muted }
     },
     yAxis: [
       {
@@ -510,8 +485,8 @@ const renderSubmissionTrendChart = (trendData) => {
         name: '日均',
         position: 'left',
         axisLine: { show: false },
-        splitLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.05)' } },
-        axisLabel: { color: 'rgba(255, 255, 255, 0.5)' }
+        splitLine: { lineStyle: { color: colors.line } },
+        axisLabel: { color: colors.muted }
       },
       {
         type: 'value',
@@ -519,7 +494,7 @@ const renderSubmissionTrendChart = (trendData) => {
         position: 'right',
         axisLine: { show: false },
         splitLine: { show: false },
-        axisLabel: { color: 'rgba(255, 255, 255, 0.5)' }
+        axisLabel: { color: colors.muted }
       }
     ],
     series: [
@@ -562,19 +537,17 @@ const handleResize = () => {
   submissionChart?.resize()
 }
 
+useAdminChartResize([userChartContainer, submissionChartContainer], handleResize)
+
 onMounted(() => {
   fetchStatistics()
   fetchTopProblems()
   fetchActiveUsers()
-  setTimeout(() => {
-    fetchUserGrowthTrend()
-    fetchSubmissionTrend()
-  }, 100)
-  window.addEventListener('resize', handleResize)
+  fetchUserGrowthTrend()
+  fetchSubmissionTrend()
 })
 
 onUnmounted(() => {
-  window.removeEventListener('resize', handleResize)
   userChart?.dispose()
   submissionChart?.dispose()
 })
@@ -593,16 +566,16 @@ onUnmounted(() => {
   align-items: flex-start;
 }
 
-.header-info h2 {
+.header-info h1 {
   font-size: 24px;
   font-weight: 700;
-  color: white;
+  color: var(--admin-text);
   margin: 0 0 4px 0;
 }
 
 .header-info p {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
   margin: 0;
 }
 
@@ -619,42 +592,16 @@ onUnmounted(() => {
   padding: 24px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
+  border-radius: var(--admin-radius-panel);
   transition: all 0.3s ease;
   position: relative;
   overflow: hidden;
 }
 
-.stat-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, transparent, var(--accent-color), transparent);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.stat-card:hover {
-  background: rgba(255, 255, 255, 0.05);
-  transform: translateY(-4px);
-}
-
-.stat-card:hover::before {
-  opacity: 1;
-}
-
-.stat-card:nth-child(1) { --accent-color: #8b5cf6; }
-.stat-card:nth-child(2) { --accent-color: #22c55e; }
-.stat-card:nth-child(3) { --accent-color: #f59e0b; }
-.stat-card:nth-child(4) { --accent-color: #ef4444; }
-
 .stat-icon {
   width: 56px;
   height: 56px;
-  border-radius: 16px;
+  border-radius: var(--admin-radius-card);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -689,13 +636,13 @@ onUnmounted(() => {
 .stat-value {
   font-size: 36px;
   font-weight: 700;
-  color: white;
+  color: var(--admin-text);
   line-height: 1;
 }
 
 .stat-label {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
 }
 
 .stat-trend {
@@ -705,7 +652,7 @@ onUnmounted(() => {
   font-size: 13px;
   font-weight: 500;
   padding: 6px 12px;
-  border-radius: 20px;
+  border-radius: var(--admin-radius-panel);
   width: fit-content;
 }
 
@@ -729,7 +676,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
 }
 
 .pulse-dot {
@@ -754,7 +701,7 @@ onUnmounted(() => {
 .chart-card {
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
+  border-radius: var(--admin-radius-panel);
   padding: 24px;
 }
 
@@ -771,7 +718,7 @@ onUnmounted(() => {
   gap: 10px;
   font-size: 16px;
   font-weight: 600;
-  color: white;
+  color: var(--admin-text);
 }
 
 .chart-title svg {
@@ -783,22 +730,22 @@ onUnmounted(() => {
   gap: 4px;
   background: rgba(255, 255, 255, 0.05);
   padding: 4px;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
 }
 
 .tab-btn {
   padding: 6px 16px;
   background: transparent;
   border: none;
-  border-radius: 8px;
-  color: rgba(255, 255, 255, 0.5);
+  border-radius: var(--admin-radius-control);
+  color: var(--admin-muted);
   font-size: 13px;
   cursor: pointer;
   transition: all 0.3s ease;
 }
 
 .tab-btn:hover {
-  color: white;
+  color: var(--admin-text);
 }
 
 .tab-btn.active {
@@ -820,7 +767,7 @@ onUnmounted(() => {
 .info-card {
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
+  border-radius: var(--admin-radius-panel);
   padding: 24px;
 }
 
@@ -831,17 +778,17 @@ onUnmounted(() => {
   margin-bottom: 20px;
 }
 
-.info-header h3 {
+.info-header h2 {
   font-size: 16px;
   font-weight: 600;
-  color: white;
+  color: var(--admin-text);
   margin: 0;
 }
 
 .badge {
   padding: 4px 10px;
   background: rgba(139, 92, 246, 0.15);
-  border-radius: 6px;
+  border-radius: var(--admin-radius-control);
   font-size: 12px;
   color: #a78bfa;
 }
@@ -851,7 +798,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 20px;
+  border-radius: var(--admin-radius-panel);
   font-size: 12px;
   font-weight: 500;
 }
@@ -881,7 +828,7 @@ onUnmounted(() => {
   gap: 12px;
   padding: 12px;
   background: rgba(255, 255, 255, 0.02);
-  border-radius: 12px;
+  border-radius: var(--admin-radius-card);
   transition: all 0.3s ease;
 }
 
@@ -892,35 +839,35 @@ onUnmounted(() => {
 .rank {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--admin-radius-control);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 13px;
   font-weight: 600;
   background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--admin-muted);
 }
 
 .rank.rank-1 {
   background: linear-gradient(135deg, #ffd700 0%, #ffa500 100%);
-  color: white;
+  color: var(--admin-text);
 }
 
 .rank.rank-2 {
   background: linear-gradient(135deg, #c0c0c0 0%, #a9a9a9 100%);
-  color: white;
+  color: var(--admin-text);
 }
 
 .rank.rank-3 {
   background: linear-gradient(135deg, #cd7f32 0%, #a0522d 100%);
-  color: white;
+  color: var(--admin-text);
 }
 
 .problem-name {
   flex: 1;
   font-size: 14px;
-  color: white;
+  color: var(--admin-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -928,7 +875,7 @@ onUnmounted(() => {
 
 .problem-count {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
 }
 
 .user-list {
@@ -943,7 +890,7 @@ onUnmounted(() => {
   gap: 12px;
   padding: 12px;
   background: rgba(255, 255, 255, 0.02);
-  border-radius: 12px;
+  border-radius: var(--admin-radius-card);
   transition: all 0.3s ease;
 }
 
@@ -954,11 +901,11 @@ onUnmounted(() => {
 .user-avatar {
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: var(--admin-text);
   font-weight: 600;
   font-size: 16px;
 }
@@ -972,12 +919,12 @@ onUnmounted(() => {
 .user-name {
   font-size: 14px;
   font-weight: 500;
-  color: white;
+  color: var(--admin-text);
 }
 
 .user-stats {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--admin-muted);
 }
 
 .user-score {
@@ -998,18 +945,18 @@ onUnmounted(() => {
   align-items: center;
   padding: 12px 16px;
   background: rgba(255, 255, 255, 0.02);
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
 }
 
 .status-label {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--admin-muted);
 }
 
 .status-value {
   font-size: 14px;
   font-weight: 600;
-  color: white;
+  color: var(--admin-text);
 }
 
 .status-value.good {
@@ -1045,4 +992,5 @@ onUnmounted(() => {
     align-items: flex-start;
   }
 }
+
 </style>

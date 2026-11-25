@@ -2,33 +2,25 @@
   <div class="blog-statistics">
     <div class="management-header">
       <div class="header-info">
-        <h2>博客统计</h2>
+        <h1>博客统计</h1>
         <p>围绕文章内容表现与后台管理动作，快速看清博客区的真实状态。</p>
       </div>
-      <div class="header-actions">
-        <div class="chart-tabs">
+    </div>
+
+    <div class="metric-heading">
+      <h2>内容表现</h2>
+        <div class="chart-tabs" aria-label="内容趋势范围">
           <button
             v-for="period in periodOptions"
             :key="period.value"
             class="tab-btn"
             :class="{ active: contentDays === period.value }"
+            :aria-pressed="contentDays === period.value"
             @click="changeContentDays(period.value)"
           >
-            内容 {{ period.label }}
+            {{ period.label }}
           </button>
         </div>
-        <div class="chart-tabs">
-          <button
-            v-for="period in periodOptions"
-            :key="`action-${period.value}`"
-            class="tab-btn"
-            :class="{ active: actionDays === period.value }"
-            @click="changeActionDays(period.value)"
-          >
-            操作 {{ period.label }}
-          </button>
-        </div>
-      </div>
     </div>
 
     <div class="stats-grid">
@@ -40,10 +32,10 @@
           </svg>
         </div>
         <div class="stat-content">
-          <span class="stat-value">{{ overview.totalArticles }}</span>
+          <span class="stat-value">{{ overviewReady ? overview.totalArticles : '—' }}</span>
           <span class="stat-label">文章总数</span>
         </div>
-        <span class="stat-note">已发布 {{ overview.publishedArticles }} 篇</span>
+        <span class="stat-note">已发布 {{ overviewReady ? overview.publishedArticles : '—' }} 篇</span>
       </div>
 
       <div class="stat-card">
@@ -54,7 +46,7 @@
           </svg>
         </div>
         <div class="stat-content">
-          <span class="stat-value">{{ overview.draftArticles }}</span>
+          <span class="stat-value">{{ overviewReady ? overview.draftArticles : '—' }}</span>
           <span class="stat-label">草稿文章</span>
         </div>
         <span class="stat-note">待继续打磨</span>
@@ -67,10 +59,10 @@
           </svg>
         </div>
         <div class="stat-content">
-          <span class="stat-value">{{ overview.totalLikes }}</span>
+          <span class="stat-value">{{ overviewReady ? overview.totalLikes : '—' }}</span>
           <span class="stat-label">累计点赞</span>
         </div>
-        <span class="stat-note">评论 {{ overview.totalComments }}</span>
+        <span class="stat-note">评论 {{ overviewReady ? overview.totalComments : '—' }}</span>
       </div>
 
       <div class="stat-card">
@@ -81,13 +73,22 @@
           </svg>
         </div>
         <div class="stat-content">
-          <span class="stat-value">{{ overview.totalViews }}</span>
+          <span class="stat-value">{{ overviewReady ? overview.totalViews : '—' }}</span>
           <span class="stat-label">累计浏览</span>
         </div>
-        <span class="stat-note">今日新增 {{ overview.todayNewArticles }}</span>
+        <span class="stat-note">今日新增 {{ overviewReady ? overview.todayNewArticles : '—' }}</span>
       </div>
 
-      <div class="stat-card subtle">
+    </div>
+
+    <div class="metric-heading">
+      <h2>后台操作</h2>
+        <div class="chart-tabs" aria-label="后台操作统计范围">
+          <button v-for="period in periodOptions" :key="period.value" class="tab-btn" :class="{ active: actionDays === period.value }" :aria-pressed="actionDays === period.value" @click="changeActionDays(period.value)">{{ period.label }}</button>
+        </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card">
         <div class="stat-icon add">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -95,13 +96,13 @@
           </svg>
         </div>
         <div class="stat-content">
-          <span class="stat-value">{{ actionSummary.addCount }}</span>
+          <span class="stat-value">{{ actionSummaryReady ? actionSummary.addCount : '—' }}</span>
           <span class="stat-label">新增文章</span>
         </div>
         <span class="stat-note">近 {{ actionDays }} 天</span>
       </div>
 
-      <div class="stat-card subtle">
+      <div class="stat-card">
         <div class="stat-icon update">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 2v6h-6"></path>
@@ -111,13 +112,13 @@
           </svg>
         </div>
         <div class="stat-content">
-          <span class="stat-value">{{ actionSummary.updateCount }}</span>
+          <span class="stat-value">{{ actionSummaryReady ? actionSummary.updateCount : '—' }}</span>
           <span class="stat-label">修改文章</span>
         </div>
         <span class="stat-note">持续运营痕迹</span>
       </div>
 
-      <div class="stat-card subtle">
+      <div class="stat-card">
         <div class="stat-icon delete">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="3 6 5 6 21 6"></polyline>
@@ -126,13 +127,13 @@
           </svg>
         </div>
         <div class="stat-content">
-          <span class="stat-value">{{ actionSummary.deleteCount }}</span>
+          <span class="stat-value">{{ actionSummaryReady ? actionSummary.deleteCount : '—' }}</span>
           <span class="stat-label">删除文章</span>
         </div>
         <span class="stat-note">建议关注是否误删</span>
       </div>
 
-      <div class="stat-card subtle">
+      <div class="stat-card">
         <div class="stat-icon query">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="11" cy="11" r="8"></circle>
@@ -140,7 +141,7 @@
           </svg>
         </div>
         <div class="stat-content">
-          <span class="stat-value">{{ actionSummary.queryCount }}</span>
+          <span class="stat-value">{{ actionSummaryReady ? actionSummary.queryCount : '—' }}</span>
           <span class="stat-label">查询文章</span>
         </div>
         <span class="stat-note">后台检索热度</span>
@@ -151,8 +152,8 @@
       <div class="chart-card">
         <div class="card-head">
           <div>
-            <h3>内容趋势</h3>
-            <p>新增文章、点赞、评论和浏览都放在一张图里。</p>
+            <h2>内容趋势</h2>
+            <p>最近 {{ contentDays }} 天</p>
           </div>
         </div>
         <div ref="contentChartRef" class="chart-container"></div>
@@ -161,8 +162,8 @@
       <div class="chart-card">
         <div class="card-head">
           <div>
-            <h3>后台操作趋势</h3>
-            <p>把新增、修改、删除、查询的管理动作单独看清楚。</p>
+            <h2>后台操作趋势</h2>
+            <p>最近 {{ actionDays }} 天</p>
           </div>
         </div>
         <div ref="actionChartRef" class="chart-container"></div>
@@ -173,7 +174,7 @@
       <div class="info-card">
         <div class="card-head">
           <div>
-            <h3>浏览最多</h3>
+            <h2>浏览最多</h2>
             <p>最容易把人留下来的文章。</p>
           </div>
         </div>
@@ -192,7 +193,7 @@
       <div class="info-card">
         <div class="card-head">
           <div>
-            <h3>互动最热</h3>
+            <h2>互动最热</h2>
             <p>点赞和评论都比较活跃的内容。</p>
           </div>
         </div>
@@ -211,7 +212,7 @@
       <div class="info-card">
         <div class="card-head">
           <div>
-            <h3>最近操作</h3>
+            <h2>最近操作</h2>
             <p>后台内容管理最近发生了什么。</p>
           </div>
         </div>
@@ -235,6 +236,7 @@
 <script setup>
 import { nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import * as echarts from 'echarts'
+import { readAdminChartColors, useAdminChartResize } from './adminCharts'
 import { ElMessage } from 'element-plus'
 import blogApi from '@/api/modules/blog'
 
@@ -243,6 +245,7 @@ const periodOptions = [
   { label: '30天', value: 30 }
 ]
 
+const overviewReady = ref(false)
 const overview = reactive({
   totalArticles: 0,
   publishedArticles: 0,
@@ -253,6 +256,7 @@ const overview = reactive({
   todayNewArticles: 0
 })
 
+const actionSummaryReady = ref(false)
 const actionSummary = reactive({
   addCount: 0,
   updateCount: 0,
@@ -297,6 +301,7 @@ const fetchOverview = async () => {
       return
     }
     Object.assign(overview, response.data || {})
+    overviewReady.value = true
   } catch (error) {
     console.error('获取博客总览失败:', error)
     ElMessage.error('获取博客总览失败')
@@ -308,8 +313,10 @@ const fetchOverview = async () => {
  * @return {Promise<void>}
  */
 const fetchContentTrend = async () => {
+  const days = contentDays.value
   try {
-    const response = await blogApi.getAdminStatisticsTrend(contentDays.value)
+    const response = await blogApi.getAdminStatisticsTrend(days)
+    if (days !== contentDays.value) return
     if (!isSuccess(response)) {
       ElMessage.error(response?.message || '获取博客趋势失败')
       return
@@ -318,6 +325,7 @@ const fetchContentTrend = async () => {
     await nextTick()
     renderContentChart()
   } catch (error) {
+    if (days !== contentDays.value) return
     console.error('获取博客趋势失败:', error)
     ElMessage.error('获取博客趋势失败')
   }
@@ -346,14 +354,19 @@ const fetchTopArticles = async () => {
  * @return {Promise<void>}
  */
 const fetchActionSummary = async () => {
+  actionSummaryReady.value = false
+  const days = actionDays.value
   try {
-    const response = await blogApi.getAdminActionSummary(actionDays.value)
+    const response = await blogApi.getAdminActionSummary(days)
+    if (days !== actionDays.value) return
     if (!isSuccess(response)) {
       ElMessage.error(response?.message || '获取博客操作汇总失败')
       return
     }
     Object.assign(actionSummary, response.data || {})
+    actionSummaryReady.value = true
   } catch (error) {
+    if (days !== actionDays.value) return
     console.error('获取博客操作汇总失败:', error)
     ElMessage.error('获取博客操作汇总失败')
   }
@@ -364,8 +377,10 @@ const fetchActionSummary = async () => {
  * @return {Promise<void>}
  */
 const fetchActionTrend = async () => {
+  const days = actionDays.value
   try {
-    const response = await blogApi.getAdminActionTrend(actionDays.value)
+    const response = await blogApi.getAdminActionTrend(days)
+    if (days !== actionDays.value) return
     if (!isSuccess(response)) {
       ElMessage.error(response?.message || '获取博客操作趋势失败')
       return
@@ -374,6 +389,7 @@ const fetchActionTrend = async () => {
     await nextTick()
     renderActionChart()
   } catch (error) {
+    if (days !== actionDays.value) return
     console.error('获取博客操作趋势失败:', error)
     ElMessage.error('获取博客操作趋势失败')
   }
@@ -426,16 +442,17 @@ const renderContentChart = () => {
   if (!contentChart) {
     contentChart = echarts.init(contentChartRef.value)
   }
+  const colors = readAdminChartColors(contentChartRef.value)
   contentChart.setOption({
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(15, 23, 42, 0.96)',
-      borderColor: 'rgba(255, 255, 255, 0.08)',
-      textStyle: { color: '#fff' }
+      backgroundColor: colors.surface,
+      borderColor: colors.line,
+      textStyle: { color: colors.text }
     },
     legend: {
       top: 0,
-      textStyle: { color: 'rgba(255, 255, 255, 0.6)' },
+      textStyle: { color: colors.muted },
       data: ['新增文章', '新增点赞', '新增评论', '新增浏览']
     },
     grid: {
@@ -448,13 +465,13 @@ const renderContentChart = () => {
     xAxis: {
       type: 'category',
       data: dates,
-      axisLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.12)' } },
-      axisLabel: { color: 'rgba(255, 255, 255, 0.5)' }
+      axisLine: { lineStyle: { color: colors.line } },
+      axisLabel: { color: colors.muted }
     },
     yAxis: {
       type: 'value',
-      splitLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.05)' } },
-      axisLabel: { color: 'rgba(255, 255, 255, 0.5)' }
+      splitLine: { lineStyle: { color: colors.line } },
+      axisLabel: { color: colors.muted }
     },
     series: [
       {
@@ -503,16 +520,17 @@ const renderActionChart = () => {
   if (!actionChart) {
     actionChart = echarts.init(actionChartRef.value)
   }
+  const colors = readAdminChartColors(actionChartRef.value)
   actionChart.setOption({
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(15, 23, 42, 0.96)',
-      borderColor: 'rgba(255, 255, 255, 0.08)',
-      textStyle: { color: '#fff' }
+      backgroundColor: colors.surface,
+      borderColor: colors.line,
+      textStyle: { color: colors.text }
     },
     legend: {
       top: 0,
-      textStyle: { color: 'rgba(255, 255, 255, 0.6)' },
+      textStyle: { color: colors.muted },
       data: ['新增', '修改', '删除', '查询']
     },
     grid: {
@@ -525,13 +543,13 @@ const renderActionChart = () => {
     xAxis: {
       type: 'category',
       data: dates,
-      axisLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.12)' } },
-      axisLabel: { color: 'rgba(255, 255, 255, 0.5)' }
+      axisLine: { lineStyle: { color: colors.line } },
+      axisLabel: { color: colors.muted }
     },
     yAxis: {
       type: 'value',
-      splitLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.05)' } },
-      axisLabel: { color: 'rgba(255, 255, 255, 0.5)' }
+      splitLine: { lineStyle: { color: colors.line } },
+      axisLabel: { color: colors.muted }
     },
     series: [
       {
@@ -615,6 +633,8 @@ const handleResize = () => {
   actionChart?.resize()
 }
 
+useAdminChartResize([contentChartRef, actionChartRef], handleResize)
+
 onMounted(async () => {
   await Promise.all([
     fetchOverview(),
@@ -624,11 +644,9 @@ onMounted(async () => {
     fetchActionTrend(),
     fetchRecentActions()
   ])
-  window.addEventListener('resize', handleResize)
 })
 
 onUnmounted(() => {
-  window.removeEventListener('resize', handleResize)
   contentChart?.dispose()
   actionChart?.dispose()
 })
@@ -649,16 +667,16 @@ onUnmounted(() => {
   flex-wrap: wrap;
 }
 
-.header-info h2 {
+.header-info h1 {
   margin: 0 0 4px;
-  color: #fff;
+  color: var(--admin-text);
   font-size: 24px;
   font-weight: 700;
 }
 
 .header-info p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.58);
+  color: var(--admin-muted);
   font-size: 14px;
 }
 
@@ -672,7 +690,7 @@ onUnmounted(() => {
   display: flex;
   gap: 4px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: var(--admin-radius-card);
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -680,9 +698,9 @@ onUnmounted(() => {
 .tab-btn {
   padding: 8px 14px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   background: transparent;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--admin-muted);
   cursor: pointer;
   transition: all 0.25s ease;
 }
@@ -701,7 +719,7 @@ onUnmounted(() => {
 
 .stat-card {
   padding: 20px;
-  border-radius: 20px;
+  border-radius: var(--admin-radius-panel);
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
@@ -716,7 +734,7 @@ onUnmounted(() => {
 .stat-icon {
   width: 52px;
   height: 52px;
-  border-radius: 16px;
+  border-radius: var(--admin-radius-card);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -738,19 +756,19 @@ onUnmounted(() => {
 }
 
 .stat-value {
-  color: #fff;
+  color: var(--admin-text);
   font-size: 30px;
   font-weight: 700;
   line-height: 1;
 }
 
 .stat-label {
-  color: rgba(255, 255, 255, 0.58);
+  color: var(--admin-muted);
   font-size: 14px;
 }
 
 .stat-note {
-  color: rgba(255, 255, 255, 0.42);
+  color: var(--admin-muted);
   font-size: 12px;
 }
 
@@ -768,7 +786,7 @@ onUnmounted(() => {
 .chart-card,
 .info-card {
   padding: 24px;
-  border-radius: 22px;
+  border-radius: var(--admin-radius-panel);
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -781,15 +799,15 @@ onUnmounted(() => {
   margin-bottom: 18px;
 }
 
-.card-head h3 {
+.card-head h2 {
   margin: 0 0 4px;
-  color: #fff;
+  color: var(--admin-text);
   font-size: 18px;
 }
 
 .card-head p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.48);
+  color: var(--admin-muted);
   font-size: 13px;
 }
 
@@ -811,14 +829,14 @@ onUnmounted(() => {
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--admin-radius-card);
   background: rgba(255, 255, 255, 0.03);
 }
 
 .rank {
   width: 30px;
   height: 30px;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -839,7 +857,7 @@ onUnmounted(() => {
 
 .ranking-main strong,
 .activity-main strong {
-  color: #fff;
+  color: var(--admin-text);
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
@@ -849,14 +867,14 @@ onUnmounted(() => {
 
 .ranking-main span,
 .activity-main span {
-  color: rgba(255, 255, 255, 0.48);
+  color: var(--admin-muted);
   font-size: 12px;
 }
 
 .activity-type {
   min-width: 48px;
   padding: 6px 10px;
-  border-radius: 999px;
+  border-radius: var(--admin-radius-control);
   text-align: center;
   font-size: 12px;
   font-weight: 600;
@@ -885,9 +903,9 @@ onUnmounted(() => {
 
 .empty-hint {
   padding: 18px 14px;
-  border-radius: 14px;
+  border-radius: var(--admin-radius-card);
   background: rgba(255, 255, 255, 0.02);
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--admin-muted);
   font-size: 13px;
 }
 
@@ -918,4 +936,5 @@ onUnmounted(() => {
     flex: 1;
   }
 }
+
 </style>

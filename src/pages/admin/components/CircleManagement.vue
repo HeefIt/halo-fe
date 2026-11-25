@@ -1,24 +1,28 @@
 <template>
   <div class="circle-management">
-    <div class="management-header">
+    <header class="management-header">
       <div class="header-info">
-        <h2>圈子管理</h2>
+        <h1>圈子管理</h1>
         <p>维护社区圈子的名称和图标展示，兼容文字图标与图片封面两种形式。</p>
       </div>
 
-      <div class="header-actions">
+      <button class="btn-accent" @click="handleAddCircle">新增圈子</button>
+    </header>
+
+    <div class="header-actions admin-filters">
+      <div class="admin-field">
+        <label for="admin-filter-1">圈子名称或图标</label>
         <div class="search-input">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input v-model.trim="searchKeyword" placeholder="搜索圈子名称或图标..." @keyup.enter="handleSearch" />
+          <input id="admin-filter-1" v-model.trim="searchKeyword" placeholder="搜索圈子名称或图标..." @keyup.enter="handleSearch" />
         </div>
+      </div>
 
-        <div class="action-buttons">
-          <button class="btn-secondary" @click="handleSearch">搜索</button>
-          <button class="btn-accent" @click="handleAddCircle">新增圈子</button>
-        </div>
+      <div class="action-buttons">
+        <button class="btn-secondary" @click="handleSearch">搜索</button>
       </div>
     </div>
 
@@ -37,27 +41,23 @@
       </div>
     </div>
 
-    <div class="table-container" v-loading="loading">
+    <div class="table-container" tabindex="0" role="region" aria-label="圈子列表" v-loading="loading">
       <table class="data-table">
         <thead>
           <tr>
-            <th>ID</th>
-            <th>圈子信息</th>
-            <th>图标预览</th>
-            <th>图标内容</th>
-            <th>更新时间</th>
-            <th>操作</th>
+            <th scope="col">圈子信息</th>
+            <th scope="col">图标预览</th>
+            <th scope="col">更新时间</th>
+            <th scope="col">操作</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="circle in circleList" :key="circle.id">
-            <td>
-              <span class="id-badge">#{{ circle.id }}</span>
-            </td>
+          <tr v-for="circle in listError ? [] : circleList" :key="circle.id">
             <td>
               <div class="circle-main">
                 <div class="circle-name">{{ circle.circleName }}</div>
                 <div class="circle-meta">父级：{{ normalizeParentLabel(circle.parentId) }}</div>
+                <span class="entity-id">#{{ circle.id }}</span>
               </div>
             </td>
             <td>
@@ -70,15 +70,11 @@
                 />
                 <span v-else class="circle-visual__text">{{ getCircleVisualText(circle.icon, circle.circleName) }}</span>
               </div>
-            </td>
-            <td>
-              <div class="icon-content" :title="circle.icon || '未设置图标'">
-                {{ getIconDescription(circle.icon, circle.circleName) }}
-              </div>
+              <span class="entity-id">{{ circle.icon ? (isCircleImage(circle.icon) ? '图片封面' : '文字 / 表情') : '未设置图标' }}</span>
             </td>
             <td>
               <div class="time-stack">
-                <span>{{ formatDateTime(circle.updateTime || circle.createdTime) || '-' }}</span>
+                <span>{{ formatAdminDateTime(circle.updateTime || circle.createdTime) || '-' }}</span>
                 <span>{{ circle.updateBy || circle.createdBy || 'system' }}</span>
               </div>
             </td>
@@ -89,26 +85,27 @@
               </div>
             </td>
           </tr>
-          <tr v-if="!loading && circleList.length === 0">
-            <td colspan="6" class="empty-cell">
-              暂无圈子数据，先创建一个供社区用户发帖的主题圈子。
+          <tr v-if="!loading && (listError || circleList.length === 0)">
+            <td colspan="4" class="empty-cell">
+              <div v-if="listError" class="admin-list-error" role="alert">{{ listError }} <button class="btn-secondary" @click="fetchCircleList">重试</button></div>
+              <span v-else>{{ searchKeyword ? '没有符合筛选条件的圈子。' : '暂无圈子。' }}</span>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <div v-if="circleList.length > 0" class="pagination-container">
+    <div v-if="!listError && circleList.length > 0" class="pagination-container">
       <div class="pagination-info">
         显示 {{ (pagination.pageNum - 1) * pagination.pageSize + 1 }} -
         {{ Math.min(pagination.pageNum * pagination.pageSize, pagination.total) }} 条，共 {{ pagination.total }} 条
       </div>
       <div class="pagination-controls">
-        <select v-model="pagination.pageSize" class="page-size-select" @change="handleSizeChange">
-          <option :value="10">10条/页</option>
-          <option :value="20">20条/页</option>
-          <option :value="50">50条/页</option>
-        </select>
+        <AdminSelect v-model="pagination.pageSize" class="page-size-select" @change="handleSizeChange" aria-label="每页条数">
+          <el-option :value="10" label="10条/页" />
+          <el-option :value="20" label="20条/页" />
+          <el-option :value="50" label="50条/页" />
+        </AdminSelect>
         <div class="page-buttons">
           <button class="page-btn" :disabled="pagination.pageNum === 1" @click="handleCurrentChange(pagination.pageNum - 1)">上一页</button>
           <span class="page-info">{{ pagination.pageNum }} / {{ totalPages }}</span>
@@ -117,75 +114,69 @@
       </div>
     </div>
 
-    <transition name="modal">
-      <div v-if="showDialog" class="modal-overlay" @click.self="showDialog = false">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h3>{{ editingCircle ? '编辑圈子' : '新增圈子' }}</h3>
-            <button class="modal-close" @click="showDialog = false">×</button>
+    <el-dialog v-model="showDialog" :title="editingCircle ? '编辑圈子' : '新增圈子'" class="admin-dialog" width="720px" align-center destroy-on-close>
+
+      <div class="modal-body">
+        <div class="form-notice">
+          <strong>填写说明</strong>
+          <p><span>必填：</span>圈子名称。</p>
+          <p><span>图标可选：</span>可直接填 emoji / 短文字，也可上传图片生成 URL。</p>
+          <p><span>删除限制：</span>如果圈子下已有社区动态，后台会阻止删除，避免误伤现有内容。</p>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="admin-field-circlemanagement-2">圈子名称 <span class="label-required">*</span></label>
+            <input id="admin-field-circlemanagement-2" v-model.trim="circleForm.circleName" maxlength="20" placeholder="例如：面试闲聊 / 今日吐槽" />
           </div>
 
-          <div class="modal-body">
-            <div class="form-notice">
-              <strong>填写说明</strong>
-              <p><span>必填：</span>圈子名称。</p>
-              <p><span>图标可选：</span>可直接填 emoji / 短文字，也可上传图片生成 URL。</p>
-              <p><span>删除限制：</span>如果圈子下已有社区动态，后台会阻止删除，避免误伤现有内容。</p>
-            </div>
+          <div class="form-group">
+            <label for="admin-field-circlemanagement-3">图标或封面 <span class="label-soft">(可选)</span></label>
+            <input id="admin-field-circlemanagement-3" v-model.trim="circleForm.icon" placeholder="支持 emoji、短文字或图片 URL" />
+          </div>
 
-            <div class="form-grid">
-              <div class="form-group">
-                <label>圈子名称 <span class="label-required">*</span></label>
-                <input v-model.trim="circleForm.circleName" maxlength="20" placeholder="例如：面试闲聊 / 今日吐槽" />
-              </div>
-
-              <div class="form-group">
-                <label>图标或封面 <span class="label-soft">(可选)</span></label>
-                <input v-model.trim="circleForm.icon" placeholder="支持 emoji、短文字或图片 URL" />
-              </div>
-
-              <div class="form-group form-group--full">
-                <label>上传图片封面 <span class="label-soft">(可选)</span></label>
-                <div class="upload-row">
-                  <button class="btn-secondary" :disabled="uploadingImage" @click="pickIconImage">
-                    {{ uploadingImage ? '上传中...' : '上传图片' }}
-                  </button>
-                  <span class="upload-tip">建议使用 1:1 小图标，上传后会自动回填到输入框。</span>
-                </div>
-              </div>
-
-              <div class="form-group form-group--full">
-                <label>预览效果</label>
-                <div class="preview-panel">
-                  <div class="circle-visual circle-visual--large" :class="{ 'is-image': isCircleImage(circleForm.icon) }">
-                    <img
-                      v-if="isCircleImage(circleForm.icon)"
-                      :src="circleForm.icon"
-                      :alt="circleForm.circleName || '圈子预览'"
-                      class="circle-visual__image"
-                    />
-                    <span v-else class="circle-visual__text">{{ getCircleVisualText(circleForm.icon, circleForm.circleName) }}</span>
-                  </div>
-                  <div class="preview-copy">
-                    <strong>{{ circleForm.circleName || '未命名圈子' }}</strong>
-                    <span>{{ getIconDescription(circleForm.icon, circleForm.circleName) }}</span>
-                  </div>
-                </div>
-              </div>
+          <div class="form-group form-group--full">
+            <label>上传图片封面 <span class="label-soft">(可选)</span></label>
+            <div class="upload-row">
+              <button class="btn-secondary" :disabled="uploadingImage" @click="pickIconImage">
+                {{ uploadingImage ? '上传中...' : '上传图片' }}
+              </button>
+              <span class="upload-tip">建议使用 1:1 小图标，上传后会自动回填到输入框。</span>
             </div>
           </div>
 
-          <div class="modal-footer">
-            <button class="btn-secondary" @click="showDialog = false">取消</button>
-            <button class="btn-primary" @click="saveCircle">保存</button>
+          <div class="form-group form-group--full">
+            <label>预览效果</label>
+            <div class="preview-panel" :aria-busy="uploadingImage">
+              <div class="circle-visual circle-visual--large" :class="{ 'is-image': isCircleImage(circleForm.icon) }">
+                <img
+                  v-if="isCircleImage(circleForm.icon)"
+                  :src="circleForm.icon"
+                  :alt="circleForm.circleName || '圈子预览'"
+                  class="circle-visual__image"
+                />
+                <span v-else class="circle-visual__text">{{ getCircleVisualText(circleForm.icon, circleForm.circleName) }}</span>
+              </div>
+              <div class="preview-copy">
+                <strong>{{ circleForm.circleName || '未命名圈子' }}</strong>
+                <span>{{ getIconDescription(circleForm.icon, circleForm.circleName) }}</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-    </transition>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" @click="showDialog = false">取消</button>
+        <button class="btn-primary" @click="saveCircle">保存</button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
+import { formatAdminDateTime } from './adminDateTime'
+import AdminSelect from './AdminSelect.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElLoading, ElMessage, ElMessageBox } from 'element-plus'
 import { fileApi } from '@/api/modules/file'
@@ -198,6 +189,7 @@ import {
 } from '@/api/modules/shareAdmin'
 
 const loading = ref(false)
+const listError = ref('')
 const showDialog = ref(false)
 const uploadingImage = ref(false)
 const editingCircle = ref(null)
@@ -251,6 +243,7 @@ const getIconDescription = (icon, circleName) => {
 
 async function fetchCircleList() {
   loading.value = true
+  listError.value = ''
   try {
     const res = await getCircleAdminPage({
       pageNum: pagination.pageNum,
@@ -263,10 +256,10 @@ async function fetchCircleList() {
       pagination.total = res.data?.total || 0
       return
     }
-    ElMessage.error(res.message || '获取圈子列表失败')
+    listError.value = res.message || '获取圈子列表失败'
   } catch (error) {
     console.error('获取圈子列表失败:', error)
-    ElMessage.error('获取圈子列表失败')
+    listError.value = '获取圈子列表失败'
   } finally {
     loading.value = false
   }
@@ -349,6 +342,7 @@ async function saveCircle() {
 
 function deleteCircleHandler(circle) {
   ElMessageBox.confirm(`确定删除圈子“${circle.circleName}”吗？若该圈子下已有动态，系统会阻止删除。`, '提示', {
+    customClass: 'admin-confirm',
     confirmButtonText: '删除',
     cancelButtonText: '取消',
     type: 'warning'
@@ -380,23 +374,6 @@ function normalizeParentLabel(parentId) {
     return '顶级圈子'
   }
   return `#${parentId}`
-}
-
-function formatDateTime(value) {
-  if (!value) {
-    return ''
-  }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
 }
 
 function pickIconImage() {
@@ -472,15 +449,15 @@ onMounted(() => {
   flex-wrap: wrap;
 }
 
-.header-info h2 {
+.header-info h1 {
   margin: 0 0 6px;
-  color: #ffffff;
+  color: var(--admin-text);
   font-size: 24px;
 }
 
 .header-info p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.56);
+  color: var(--admin-muted);
 }
 
 .header-actions {
@@ -493,7 +470,7 @@ onMounted(() => {
 .form-group input {
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.05);
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .page-size-select option {
@@ -505,7 +482,7 @@ onMounted(() => {
   align-items: center;
   min-width: 240px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
 }
 
 .search-input svg {
@@ -516,14 +493,14 @@ onMounted(() => {
   width: 100%;
   border: none;
   background: transparent;
-  color: #ffffff;
+  color: var(--admin-text);
   padding: 11px 8px;
   outline: none;
 }
 
 .page-size-select,
 .form-group input {
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   padding: 11px 12px;
   outline: none;
 }
@@ -538,14 +515,14 @@ onMounted(() => {
 .action-btn,
 .page-btn {
   border: none;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   cursor: pointer;
   font-weight: 600;
 }
 
 .btn-primary,
 .btn-accent {
-  color: #ffffff;
+  color: var(--admin-text);
 }
 
 .btn-primary {
@@ -556,7 +533,7 @@ onMounted(() => {
 .btn-secondary {
   padding: 10px 18px;
   background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.76);
+  color: var(--admin-text);
 }
 
 .btn-accent {
@@ -580,22 +557,22 @@ onMounted(() => {
   display: grid;
   gap: 8px;
   padding: 18px 20px;
-  border-radius: 16px;
+  border-radius: var(--admin-radius-card);
 }
 
 .stat-value {
-  color: #ffffff;
+  color: var(--admin-text);
   font-size: 28px;
   font-weight: 700;
 }
 
 .stat-label {
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--admin-muted);
   font-size: 13px;
 }
 
 .table-container {
-  border-radius: 16px;
+  border-radius: var(--admin-radius-card);
   overflow: hidden;
 }
 
@@ -613,29 +590,19 @@ onMounted(() => {
 }
 
 .data-table th {
-  color: rgba(255, 255, 255, 0.48);
+  color: var(--admin-muted);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 
 .data-table td {
-  color: rgba(255, 255, 255, 0.86);
+  color: var(--admin-text);
   font-size: 14px;
 }
 
 .data-table tbody tr:hover {
   background: rgba(20, 184, 166, 0.06);
-}
-
-.id-badge {
-  display: inline-flex;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.12);
-  color: #e2e8f0;
-  font-size: 12px;
-  font-weight: 700;
 }
 
 .circle-main,
@@ -645,35 +612,27 @@ onMounted(() => {
 }
 
 .circle-name {
-  color: #ffffff;
+  color: var(--admin-text);
   font-weight: 700;
   font-size: 15px;
 }
 
 .circle-meta,
-.time-stack,
-.icon-content {
-  color: rgba(255, 255, 255, 0.52);
+.time-stack {
+  color: var(--admin-muted);
   line-height: 1.6;
-}
-
-.icon-content {
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .circle-visual {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--admin-radius-card);
   background: rgba(255, 255, 255, 0.06);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  color: #ffffff;
+  color: var(--admin-text);
   font-size: 18px;
   font-weight: 700;
 }
@@ -685,7 +644,7 @@ onMounted(() => {
 .circle-visual--large {
   width: 72px;
   height: 72px;
-  border-radius: 18px;
+  border-radius: var(--admin-radius-panel);
   font-size: 26px;
 }
 
@@ -732,13 +691,13 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 18px 20px;
-  border-radius: 14px;
+  border-radius: var(--admin-radius-card);
 }
 
 .pagination-info,
 .page-info,
 .upload-tip {
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--admin-muted);
   font-size: 13px;
 }
 
@@ -746,61 +705,12 @@ onMounted(() => {
   min-height: 34px;
   padding: 0 12px;
   background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--admin-text);
 }
 
 .page-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;
-}
-
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.64);
-  backdrop-filter: blur(8px);
-}
-
-.modal-content {
-  width: min(820px, 100%);
-  max-height: 86vh;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
-  background: linear-gradient(180deg, #132238 0%, #0f172a 100%);
-  overflow: hidden;
-}
-
-.modal-header,
-.modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 20px;
-}
-
-.modal-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.modal-header h3 {
-  margin: 0;
-  color: #ffffff;
-}
-
-.modal-close {
-  width: 36px;
-  height: 36px;
-  border: none;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-  cursor: pointer;
-  font-size: 18px;
 }
 
 .modal-body {
@@ -816,17 +726,17 @@ onMounted(() => {
   padding: 14px 16px;
   border: 1px solid rgba(20, 184, 166, 0.18);
   background: rgba(20, 184, 166, 0.06);
-  border-radius: 12px;
+  border-radius: var(--admin-radius-card);
 }
 
 .form-notice strong {
-  color: #ffffff;
+  color: var(--admin-text);
   font-size: 14px;
 }
 
 .form-notice p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--admin-text);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -852,7 +762,7 @@ onMounted(() => {
 }
 
 .form-group label {
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--admin-text);
   font-size: 13px;
   font-weight: 600;
 }
@@ -862,7 +772,7 @@ onMounted(() => {
 }
 
 .label-soft {
-  color: rgba(255, 255, 255, 0.42);
+  color: var(--admin-muted);
   font-size: 12px;
   font-weight: 500;
 }
@@ -876,7 +786,7 @@ onMounted(() => {
   align-items: center;
   padding: 16px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
+  border-radius: var(--admin-radius-card);
   background: rgba(255, 255, 255, 0.04);
 }
 
@@ -886,13 +796,13 @@ onMounted(() => {
 }
 
 .preview-copy strong {
-  color: #ffffff;
+  color: var(--admin-text);
   font-size: 15px;
 }
 
 .preview-copy span {
   max-width: 520px;
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--admin-muted);
   line-height: 1.6;
   word-break: break-all;
 }
@@ -901,16 +811,6 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
 }
 
 @media (max-width: 1024px) {
@@ -931,4 +831,5 @@ onMounted(() => {
     width: 100%;
   }
 }
+
 </style>

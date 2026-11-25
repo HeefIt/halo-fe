@@ -1,49 +1,59 @@
 <template>
   <div class="user-management">
-    <div class="management-header">
+    <header class="management-header">
       <div class="header-info">
-        <h2>用户管理</h2>
+        <h1>用户管理</h1>
         <p>管理系统用户账户和权限配置</p>
       </div>
-      <div class="header-actions">
-        <div class="search-group">
+      <button class="btn-accent" @click="addUser">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        添加用户
+      </button>
+    </header>
+
+    <div class="header-actions admin-filters">
+      <div class="search-group">
+        <div class="admin-field">
+          <label for="admin-filter-1">用户名</label>
           <div class="search-input">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input v-model="searchForm.userName" placeholder="用户名..." @keyup.enter="fetchUsers" />
-          </div>
-          <div class="search-input">
-            <input v-model="searchForm.nickName" placeholder="昵称..." @keyup.enter="fetchUsers" />
-          </div>
-          <div class="search-input">
-            <input v-model="searchForm.email" placeholder="邮箱..." @keyup.enter="fetchUsers" />
+            <input id="admin-filter-1" v-model="searchForm.userName" placeholder="用户名..." @keyup.enter="handleSearch" />
           </div>
         </div>
-        <div class="action-buttons">
-          <button class="btn-secondary" @click="resetSearch">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-              <path d="M3 3v5h5"></path>
-            </svg>
-            重置
-          </button>
-          <button class="btn-primary" @click="fetchUsers">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            搜索
-          </button>
-          <button class="btn-accent" @click="addUser">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            添加用户
-          </button>
+        <div class="admin-field">
+          <label for="admin-filter-2">昵称</label>
+          <div class="search-input">
+            <input id="admin-filter-2" v-model="searchForm.nickName" placeholder="昵称..." @keyup.enter="handleSearch" />
+          </div>
         </div>
+        <div class="admin-field">
+          <label for="admin-filter-3">邮箱</label>
+          <div class="search-input">
+            <input id="admin-filter-3" v-model="searchForm.email" placeholder="邮箱..." @keyup.enter="handleSearch" />
+          </div>
+        </div>
+      </div>
+      <div class="action-buttons">
+        <button class="btn-secondary" @click="resetSearch">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          重置
+        </button>
+        <button class="btn-secondary" @click="handleSearch">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          搜索
+        </button>
       </div>
     </div>
 
@@ -89,31 +99,28 @@
       </div>
     </div>
 
-    <div class="table-container" v-loading="loading">
+    <div class="table-container" tabindex="0" role="region" aria-label="用户列表" v-loading="loading">
       <div class="table-wrapper">
         <table class="data-table">
           <thead>
             <tr>
-              <th>ID</th>
-              <th>用户信息</th>
-              <th>联系方式</th>
-              <th>状态</th>
-              <th>在线</th>
-              <th>操作</th>
+              <th scope="col">用户信息</th>
+              <th scope="col">联系方式</th>
+              <th scope="col">状态</th>
+              <th scope="col">在线</th>
+              <th scope="col">操作</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="user in users" :key="user.id" @dblclick="showUserDetails(user)">
-              <td class="id-cell">
-                <span class="id-badge">#{{ user.id }}</span>
-              </td>
+            <tr v-for="user in listError ? [] : users" :key="user.id" @dblclick="showUserDetails(user)">
               <td class="user-cell">
                 <div class="user-avatar">
                   {{ (user.nickName || user.userName || '?').charAt(0).toUpperCase() }}
                 </div>
                 <div class="user-info">
-                  <span class="user-name">{{ user.nickName || user.userName }}</span>
-                  <span class="user-username">@{{ user.userName }}</span>
+                  <span class="user-name">{{ user.userName || user.nickName }}</span>
+                  <span v-if="user.nickName && user.nickName !== user.userName" class="user-username">{{ user.nickName }}</span>
+                  <span class="entity-id">#{{ user.id }}</span>
                 </div>
               </td>
               <td class="contact-cell">
@@ -152,38 +159,21 @@
               </td>
               <td class="action-cell">
                 <div class="action-buttons-cell">
-                  <button class="action-btn edit" @click="editUser(user)" title="编辑">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                    </svg>
-                  </button>
+                  <button class="action-btn view" @click="showUserDetails(user)">详情</button>
+                  <button class="action-btn edit" @click="editUser(user)" title="编辑">编辑</button>
                   <button
                     class="action-btn kick"
                     @click="kickUser(user)"
                     :disabled="user.userName === 'haloAdmin' || !user.online"
                     title="踢下线"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                      <polyline points="16 17 21 12 16 7"></polyline>
-                      <line x1="21" y1="12" x2="9" y2="12"></line>
-                    </svg>
-                  </button>
+                  >踢下线</button>
                 </div>
               </td>
             </tr>
-            <tr v-if="!loading && users.length === 0">
-              <td colspan="6" class="empty-cell">
-                <div class="empty-state">
-                  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="9" cy="7" r="4"></circle>
-                    <line x1="17" y1="11" x2="23" y2="11"></line>
-                  </svg>
-                  <h3>暂无用户数据</h3>
-                  <p>点击"添加用户"创建第一个用户</p>
-                </div>
+            <tr v-if="!loading && (listError || users.length === 0)">
+              <td colspan="5" class="empty-cell">
+                <div v-if="listError" class="admin-list-error" role="alert">{{ listError }} <button class="btn-secondary" @click="fetchUsers">重试</button></div>
+                <span v-else>{{ searchForm.userName || searchForm.nickName || searchForm.email ? '没有符合筛选条件的用户。' : '暂无用户。' }}</span>
               </td>
             </tr>
           </tbody>
@@ -191,19 +181,19 @@
       </div>
     </div>
 
-    <div class="pagination-container" v-if="users.length > 0">
+    <div class="pagination-container" v-if="!listError && users.length > 0">
       <div class="pagination-info">
         显示 {{ (pagination.pageNum - 1) * pagination.pageSize + 1 }} - 
         {{ Math.min(pagination.pageNum * pagination.pageSize, pagination.total) }} 条，
         共 {{ pagination.total }} 条
       </div>
       <div class="pagination-controls">
-        <select v-model="pagination.pageSize" @change="handleSizeChange" class="page-size-select">
-          <option :value="5">5条/页</option>
-          <option :value="10">10条/页</option>
-          <option :value="20">20条/页</option>
-          <option :value="50">50条/页</option>
-        </select>
+        <AdminSelect v-model="pagination.pageSize" @change="handleSizeChange" class="page-size-select" aria-label="每页条数">
+          <el-option :value="5" label="5条/页" />
+          <el-option :value="10" label="10条/页" />
+          <el-option :value="20" label="20条/页" />
+          <el-option :value="50" label="50条/页" />
+        </AdminSelect>
         <div class="page-buttons">
           <button
             v-for="page in visiblePages"
@@ -219,118 +209,93 @@
       </div>
     </div>
 
-    <transition name="modal">
-      <div class="modal-overlay" v-if="showAddUserDialog" @click.self="showAddUserDialog = false">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h3>{{ editingUser ? '编辑用户' : '添加用户' }}</h3>
-            <button class="modal-close" @click="showAddUserDialog = false">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
+    <el-dialog v-model="showAddUserDialog" :title="editingUser ? '编辑用户' : '添加用户'" class="admin-dialog" width="540px" align-center destroy-on-close>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="admin-field-usermanagement-4">用户名</label>
+          <input id="admin-field-usermanagement-4" v-model="userForm.userName" placeholder="请输入用户名" />
+        </div>
+        <div class="form-group">
+          <label for="admin-field-usermanagement-5">昵称</label>
+          <input id="admin-field-usermanagement-5" v-model="userForm.nickName" placeholder="请输入昵称" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="admin-field-usermanagement-6">邮箱</label>
+            <input id="admin-field-usermanagement-6" v-model="userForm.email" placeholder="请输入邮箱" />
           </div>
-          <div class="modal-body">
-            <div class="form-group">
-              <label>用户名</label>
-              <input v-model="userForm.userName" placeholder="请输入用户名" />
-            </div>
-            <div class="form-group">
-              <label>昵称</label>
-              <input v-model="userForm.nickName" placeholder="请输入昵称" />
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label>邮箱</label>
-                <input v-model="userForm.email" placeholder="请输入邮箱" />
-              </div>
-              <div class="form-group">
-                <label>手机号</label>
-                <input v-model="userForm.phone" placeholder="请输入手机号" />
-              </div>
-            </div>
-            <div class="form-group">
-              <label>状态</label>
-              <div class="status-options">
-                <label class="status-option" :class="{ active: userForm.status === 0 }">
-                  <input type="radio" :value="0" v-model="userForm.status" />
-                  <span class="option-label">启用</span>
-                </label>
-                <label class="status-option" :class="{ active: userForm.status === 1 }">
-                  <input type="radio" :value="1" v-model="userForm.status" />
-                  <span class="option-label">禁用</span>
-                </label>
-              </div>
-            </div>
+          <div class="form-group">
+            <label for="admin-field-usermanagement-7">手机号</label>
+            <input id="admin-field-usermanagement-7" v-model="userForm.phone" placeholder="请输入手机号" />
           </div>
-          <div class="modal-footer">
-            <button class="btn-secondary" @click="showAddUserDialog = false">取消</button>
-            <button class="btn-primary" @click="saveUser">保存</button>
+        </div>
+        <div class="form-group">
+          <label>状态</label>
+          <div class="status-options">
+            <label class="status-option" :class="{ active: userForm.status === 0 }">
+              <input type="radio" :value="0" v-model="userForm.status" />
+              <span class="option-label">启用</span>
+            </label>
+            <label class="status-option" :class="{ active: userForm.status === 1 }">
+              <input type="radio" :value="1" v-model="userForm.status" />
+              <span class="option-label">禁用</span>
+            </label>
           </div>
         </div>
       </div>
-    </transition>
+      <div class="modal-footer">
+        <button class="btn-secondary" @click="showAddUserDialog = false">取消</button>
+        <button class="btn-primary" @click="saveUser">保存</button>
+      </div>
+    </el-dialog>
 
-    <transition name="modal">
-      <div class="modal-overlay" v-if="showUserDetailsDialog" @click.self="showUserDetailsDialog = false">
-        <div class="modal-content modal-details">
-          <div class="modal-header">
-            <h3>用户详情</h3>
-            <button class="modal-close" @click="showUserDetailsDialog = false">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
+    <el-dialog v-model="showUserDetailsDialog" title="用户详情" class="admin-dialog" width="640px" align-center destroy-on-close>
+      <div class="modal-body" v-if="selectedUser">
+        <div class="detail-header">
+          <div class="detail-avatar">
+            {{ (selectedUser.nickName || selectedUser.userName || '?').charAt(0).toUpperCase() }}
           </div>
-          <div class="modal-body" v-if="selectedUser">
-            <div class="detail-header">
-              <div class="detail-avatar">
-                {{ (selectedUser.nickName || selectedUser.userName || '?').charAt(0).toUpperCase() }}
-              </div>
-              <div class="detail-title">
-                <h4>{{ selectedUser.nickName || selectedUser.userName }}</h4>
-                <span class="detail-username">@{{ selectedUser.userName }}</span>
-              </div>
-            </div>
-            <div class="detail-grid">
-              <div class="detail-item">
-                <span class="detail-label">用户ID</span>
-                <span class="detail-value">#{{ selectedUser.id }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">邮箱</span>
-                <span class="detail-value">{{ selectedUser.email || '未设置' }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">手机号</span>
-                <span class="detail-value">{{ selectedUser.phone || '未设置' }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">状态</span>
-                <span class="detail-value" :class="selectedUser.status === 0 ? 'status-active' : 'status-inactive'">
-                  {{ selectedUser.status === 0 ? '启用' : '禁用' }}
-                </span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">在线状态</span>
-                <span class="detail-value" :class="selectedUser.online ? 'status-online' : 'status-offline'">
-                  {{ selectedUser.online ? '在线' : '离线' }}
-                </span>
-              </div>
-            </div>
+          <div class="detail-title">
+            <h4>{{ selectedUser.nickName || selectedUser.userName }}</h4>
+            <span class="detail-username">@{{ selectedUser.userName }}</span>
           </div>
-          <div class="modal-footer">
-            <button class="btn-primary" @click="showUserDetailsDialog = false">确定</button>
+        </div>
+        <div class="detail-grid">
+          <div class="detail-item">
+            <span class="detail-label">用户ID</span>
+            <span class="detail-value">#{{ selectedUser.id }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">邮箱</span>
+            <span class="detail-value">{{ selectedUser.email || '未设置' }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">手机号</span>
+            <span class="detail-value">{{ selectedUser.phone || '未设置' }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">状态</span>
+            <span class="detail-value" :class="selectedUser.status === 0 ? 'status-active' : 'status-inactive'">
+              {{ selectedUser.status === 0 ? '启用' : '禁用' }}
+            </span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">在线状态</span>
+            <span class="detail-value" :class="selectedUser.online ? 'status-online' : 'status-offline'">
+              {{ selectedUser.online ? '在线' : '离线' }}
+            </span>
           </div>
         </div>
       </div>
-    </transition>
+      <div class="modal-footer">
+        <button class="btn-primary" @click="showUserDetailsDialog = false">确定</button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
+import AdminSelect from './AdminSelect.vue'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/modules/user'
@@ -340,6 +305,7 @@ import { normalizePageSize } from '@/utils/pagination'
 const userStore = useUserStore()
 
 const loading = ref(false)
+const listError = ref('')
 
 const searchForm = reactive({
   id: '',
@@ -357,10 +323,17 @@ const pagination = reactive({
 
 const onlineStatusTimer = ref(null)
 
-const showAddUserDialog = defineModel('showAddUserDialog', { type: Boolean })
-const editingUser = defineModel('editingUser', { type: Object })
-const userForm = defineModel('userForm', { type: Object })
-const users = defineModel('users', { type: Array })
+const showAddUserDialog = ref(false)
+const editingUser = ref(null)
+const userForm = ref({
+  id: null,
+  userName: '',
+  nickName: '',
+  email: '',
+  phone: '',
+  status: 0
+})
+const users = ref([])
 
 const showUserDetailsDialog = ref(false)
 const selectedUser = ref(null)
@@ -402,6 +375,7 @@ const handleCurrentChange = (val) => {
 
 const fetchUsers = async () => {
   loading.value = true
+  listError.value = ''
   try {
     const params = {
       pageNum: pagination.pageNum,
@@ -428,14 +402,19 @@ const fetchUsers = async () => {
         ElMessage.info('未找到符合条件的用户数据')
       }
     } else {
-      ElMessage.error(response.message || '获取用户列表失败')
+      listError.value = response.message || '获取用户列表失败'
     }
   } catch (error) {
     console.error('获取用户列表错误:', error)
-    ElMessage.error('获取用户列表失败，请检查网络连接')
+    listError.value = '获取用户列表失败，请检查网络连接'
   } finally {
     loading.value = false
   }
+}
+
+function handleSearch() {
+  pagination.pageNum = 1
+  fetchUsers()
 }
 
 const resetSearch = () => {
@@ -473,6 +452,7 @@ const editUser = (user) => {
 
 const kickUser = (user) => {
   ElMessageBox.confirm(`确定要将用户 "${user.userName}" 踢下线吗？`, '提示', {
+    customClass: 'admin-confirm',
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
@@ -592,16 +572,16 @@ defineExpose({
   flex-wrap: wrap;
 }
 
-.header-info h2 {
+.header-info h1 {
   font-size: 24px;
   font-weight: 700;
-  color: white;
+  color: var(--admin-text);
   margin: 0 0 4px 0;
 }
 
 .header-info p {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
   margin: 0;
 }
 
@@ -624,17 +604,12 @@ defineExpose({
   padding: 0 14px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   transition: all 0.3s ease;
 }
 
-.search-input:focus-within {
-  border-color: rgba(139, 92, 246, 0.5);
-  background: rgba(139, 92, 246, 0.05);
-}
-
 .search-input svg {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--admin-muted);
   flex-shrink: 0;
 }
 
@@ -642,7 +617,7 @@ defineExpose({
   background: transparent;
   border: none;
   outline: none;
-  color: white;
+  color: var(--admin-text);
   font-size: 14px;
   padding: 10px 0;
   width: 120px;
@@ -662,7 +637,7 @@ defineExpose({
   align-items: center;
   gap: 6px;
   padding: 10px 18px;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -672,7 +647,7 @@ defineExpose({
 
 .btn-primary {
   background: linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%);
-  color: white;
+  color: var(--admin-text);
 }
 
 .btn-primary:hover {
@@ -683,17 +658,17 @@ defineExpose({
 .btn-secondary {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--admin-text);
 }
 
 .btn-secondary:hover {
   background: rgba(255, 255, 255, 0.1);
-  color: white;
+  color: var(--admin-text);
 }
 
 .btn-accent {
   background: linear-gradient(135deg, #22c55e 0%, #4ade80 100%);
-  color: white;
+  color: var(--admin-text);
 }
 
 .btn-accent:hover {
@@ -714,7 +689,7 @@ defineExpose({
   padding: 20px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
+  border-radius: var(--admin-radius-card);
   transition: all 0.3s ease;
 }
 
@@ -726,7 +701,7 @@ defineExpose({
 .stat-icon {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--admin-radius-card);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -755,18 +730,18 @@ defineExpose({
 .stat-value {
   font-size: 28px;
   font-weight: 700;
-  color: white;
+  color: var(--admin-text);
 }
 
 .stat-label {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
 }
 
 .table-container {
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
+  border-radius: var(--admin-radius-card);
   overflow: hidden;
 }
 
@@ -784,7 +759,7 @@ defineExpose({
   text-align: left;
   font-size: 12px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   background: rgba(255, 255, 255, 0.03);
@@ -809,17 +784,6 @@ defineExpose({
   border-bottom: none;
 }
 
-.id-badge {
-  display: inline-flex;
-  padding: 4px 10px;
-  background: rgba(139, 92, 246, 0.15);
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #a78bfa;
-  font-family: 'JetBrains Mono', monospace;
-}
-
 .user-cell {
   display: flex;
   align-items: center;
@@ -829,12 +793,12 @@ defineExpose({
 .user-avatar {
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   background: linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: var(--admin-text);
   font-weight: 600;
   font-size: 16px;
 }
@@ -846,13 +810,13 @@ defineExpose({
 
 .user-name {
   font-weight: 600;
-  color: white;
+  color: var(--admin-text);
   font-size: 14px;
 }
 
 .user-username {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
 }
 
 .contact-cell .contact-item {
@@ -860,7 +824,7 @@ defineExpose({
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--admin-text);
   margin-bottom: 4px;
 }
 
@@ -869,7 +833,7 @@ defineExpose({
 }
 
 .contact-cell .contact-item svg {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--admin-muted);
 }
 
 .no-data {
@@ -898,7 +862,7 @@ defineExpose({
   width: 44px;
   height: 24px;
   background: rgba(239, 68, 68, 0.3);
-  border-radius: 12px;
+  border-radius: var(--admin-radius-card);
   position: relative;
   transition: all 0.3s ease;
 }
@@ -908,7 +872,7 @@ defineExpose({
   position: absolute;
   width: 18px;
   height: 18px;
-  background: white;
+  background: var(--admin-text);
   border-radius: 50%;
   top: 3px;
   left: 3px;
@@ -925,7 +889,7 @@ defineExpose({
 
 .switch-label {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--admin-text);
 }
 
 .online-badge {
@@ -934,9 +898,9 @@ defineExpose({
   gap: 6px;
   padding: 6px 12px;
   background: rgba(255, 255, 255, 0.05);
-  border-radius: 20px;
+  border-radius: var(--admin-radius-panel);
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
 }
 
 .online-badge.online {
@@ -968,7 +932,7 @@ defineExpose({
 .action-btn {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--admin-radius-control);
   border: none;
   cursor: pointer;
   display: flex;
@@ -1011,7 +975,7 @@ defineExpose({
   flex-direction: column;
   align-items: center;
   text-align: center;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--admin-muted);
 }
 
 .empty-state svg {
@@ -1021,7 +985,7 @@ defineExpose({
 .empty-state h3 {
   font-size: 16px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--admin-muted);
   margin: 0 0 4px 0;
 }
 
@@ -1037,12 +1001,12 @@ defineExpose({
   padding: 20px;
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
+  border-radius: var(--admin-radius-card);
 }
 
 .pagination-info {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
 }
 
 .pagination-controls {
@@ -1055,8 +1019,8 @@ defineExpose({
   padding: 8px 12px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  color: white;
+  border-radius: var(--admin-radius-control);
+  color: var(--admin-text);
   font-size: 13px;
   cursor: pointer;
   outline: none;
@@ -1074,10 +1038,10 @@ defineExpose({
 .page-btn {
   min-width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--admin-radius-control);
   border: none;
   background: rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--admin-muted);
   font-size: 13px;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -1085,76 +1049,17 @@ defineExpose({
 
 .page-btn:hover:not(:disabled):not(.ellipsis) {
   background: rgba(139, 92, 246, 0.2);
-  color: white;
+  color: var(--admin-text);
 }
 
 .page-btn.active {
   background: linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%);
-  color: white;
+  color: var(--admin-text);
 }
 
 .page-btn.ellipsis {
   cursor: default;
   background: transparent;
-}
-
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 20px;
-}
-
-.modal-content {
-  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
-  width: 100%;
-  max-width: 480px;
-  overflow: hidden;
-}
-
-.modal-details {
-  max-width: 400px;
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.modal-header h3 {
-  font-size: 18px;
-  font-weight: 600;
-  color: white;
-  margin: 0;
-}
-
-.modal-close {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  border: none;
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.6);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s ease;
-}
-
-.modal-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: white;
 }
 
 .modal-body {
@@ -1173,7 +1078,7 @@ defineExpose({
   display: block;
   font-size: 13px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--admin-text);
   margin-bottom: 8px;
 }
 
@@ -1182,8 +1087,8 @@ defineExpose({
   padding: 12px 16px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  color: white;
+  border-radius: var(--admin-radius-card);
+  color: var(--admin-text);
   font-size: 14px;
   outline: none;
   transition: all 0.3s ease;
@@ -1217,7 +1122,7 @@ defineExpose({
   padding: 12px;
   background: rgba(255, 255, 255, 0.05);
   border: 2px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   cursor: pointer;
   transition: all 0.3s ease;
 }
@@ -1238,7 +1143,7 @@ defineExpose({
 .option-label {
   font-size: 14px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--admin-muted);
 }
 
 .modal-footer {
@@ -1261,12 +1166,12 @@ defineExpose({
 .detail-avatar {
   width: 56px;
   height: 56px;
-  border-radius: 14px;
+  border-radius: var(--admin-radius-card);
   background: linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: var(--admin-text);
   font-weight: 600;
   font-size: 22px;
 }
@@ -1274,13 +1179,13 @@ defineExpose({
 .detail-title h4 {
   font-size: 18px;
   font-weight: 600;
-  color: white;
+  color: var(--admin-text);
   margin: 0 0 4px 0;
 }
 
 .detail-username {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
 }
 
 .detail-grid {
@@ -1297,12 +1202,12 @@ defineExpose({
 
 .detail-label {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
 }
 
 .detail-value {
   font-size: 14px;
-  color: white;
+  color: var(--admin-text);
   font-weight: 500;
 }
 
@@ -1319,22 +1224,7 @@ defineExpose({
 }
 
 .detail-value.status-offline {
-  color: rgba(255, 255, 255, 0.5);
-}
-
-.modal-enter-active,
-.modal-leave-active {
-  transition: all 0.3s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-
-.modal-enter-from .modal-content,
-.modal-leave-to .modal-content {
-  transform: scale(0.95);
+  color: var(--admin-muted);
 }
 
 @media (max-width: 768px) {
@@ -1379,4 +1269,5 @@ defineExpose({
     justify-content: space-between;
   }
 }
+
 </style>

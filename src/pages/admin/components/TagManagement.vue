@@ -1,34 +1,38 @@
 <template>
   <div class="tag-management">
-    <div class="management-header">
+    <header class="management-header">
       <div class="header-info">
-        <h2>标签管理</h2>
+        <h1>标签管理</h1>
         <p>管理题目标签和分类关联</p>
       </div>
-      <div class="header-actions">
+      <button class="btn-accent" @click="handleAddTag">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        添加标签
+      </button>
+    </header>
+
+    <div class="header-actions admin-filters">
+      <div class="admin-field">
+        <label for="admin-filter-1">标签名称</label>
         <div class="search-input">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input v-model="searchKeyword" placeholder="搜索标签名称..." @keyup.enter="handleSearch" />
+          <input id="admin-filter-1" v-model="searchKeyword" placeholder="搜索标签名称..." @keyup.enter="handleSearch" />
         </div>
-        <div class="action-buttons">
-          <button class="btn-secondary" @click="handleSearch">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            搜索
-          </button>
-          <button class="btn-accent" @click="handleAddTag">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            添加标签
-          </button>
-        </div>
+      </div>
+      <div class="action-buttons">
+        <button class="btn-secondary" @click="handleSearch">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          搜索
+        </button>
       </div>
     </div>
 
@@ -70,24 +74,19 @@
       </div>
     </div>
 
-    <div class="table-container" v-loading="loading">
+    <div class="table-container" tabindex="0" role="region" aria-label="标签列表" v-loading="loading">
       <div class="table-wrapper">
         <table class="data-table">
           <thead>
             <tr>
-              <th>ID</th>
-              <th>标签信息</th>
-              <th>排序号</th>
-              <th>所属分类</th>
-              <th>创建信息</th>
-              <th>操作</th>
+              <th scope="col">标签信息</th>
+              <th scope="col" class="numeric-col">排序号</th>
+              <th scope="col">创建信息</th>
+              <th scope="col">操作</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="tag in tagList" :key="tag.id">
-              <td class="id-cell">
-                <span class="id-badge">#{{ tag.id }}</span>
-              </td>
+            <tr v-for="tag in listError ? [] : tagList" :key="tag.id">
               <td class="tag-cell">
                 <div class="tag-icon" :style="{ background: getTagColor(tag.id) }">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -97,53 +96,30 @@
                 </div>
                 <div class="tag-info">
                   <span class="tag-name">{{ tag.labelName }}</span>
-                  <span class="tag-sort">排序: {{ tag.sortNum }}</span>
+                  <span class="tag-sort">{{ getCategoryName(tag.categoryId) }}</span>
+                  <span class="entity-id">#{{ tag.id }}</span>
                 </div>
               </td>
               <td class="sort-cell">
                 <span class="sort-badge">{{ tag.sortNum }}</span>
               </td>
-              <td class="category-cell">
-                <span class="category-badge">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-                  </svg>
-                  {{ getCategoryName(tag.categoryId) }}
-                </span>
-              </td>
               <td class="creator-cell">
                 <div class="creator-info">
                   <span class="creator-name">{{ tag.createdBy || '系统' }}</span>
-                  <span class="creator-time">{{ formatTime(tag.createdTime) }}</span>
+                  <span class="creator-time">{{ formatAdminDateTime(tag.createdTime) || '—' }}</span>
                 </div>
               </td>
               <td class="action-cell">
                 <div class="action-buttons-cell">
-                  <button class="action-btn edit" @click="editTag(tag)" title="编辑">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                    </svg>
-                  </button>
-                  <button class="action-btn delete" @click="deleteTagHandler(tag)" title="删除">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polyline points="3 6 5 6 21 6"></polyline>
-                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                    </svg>
-                  </button>
+                  <button class="action-btn edit" @click="editTag(tag)" title="编辑">编辑</button>
+                  <button class="action-btn delete" @click="deleteTagHandler(tag)" title="删除">删除</button>
                 </div>
               </td>
             </tr>
-            <tr v-if="!loading && tagList.length === 0">
-              <td colspan="6" class="empty-cell">
-                <div class="empty-state">
-                  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
-                    <line x1="7" y1="7" x2="7.01" y2="7"></line>
-                  </svg>
-                  <h3>暂无标签数据</h3>
-                  <p>点击"添加标签"创建第一个标签</p>
-                </div>
+            <tr v-if="!loading && (listError || tagList.length === 0)">
+              <td colspan="4" class="empty-cell">
+                <div v-if="listError" class="admin-list-error" role="alert">{{ listError }} <button class="btn-secondary" @click="fetchTagList">重试</button></div>
+                <span v-else>{{ searchKeyword ? '没有符合筛选条件的标签。' : '暂无标签。' }}</span>
               </td>
             </tr>
           </tbody>
@@ -151,19 +127,19 @@
       </div>
     </div>
 
-    <div class="pagination-container" v-if="tagList.length > 0">
+    <div class="pagination-container" v-if="!listError && tagList.length > 0">
       <div class="pagination-info">
         显示 {{ (pagination.pageNum - 1) * pagination.pageSize + 1 }} - 
         {{ Math.min(pagination.pageNum * pagination.pageSize, pagination.total) }} 条，
         共 {{ pagination.total }} 条
       </div>
       <div class="pagination-controls">
-        <select v-model="pagination.pageSize" @change="handleSizeChange" class="page-size-select">
-          <option :value="10">10条/页</option>
-          <option :value="20">20条/页</option>
-          <option :value="50">50条/页</option>
-          <option :value="100">100条/页</option>
-        </select>
+        <AdminSelect v-model="pagination.pageSize" @change="handleSizeChange" class="page-size-select" aria-label="每页条数">
+          <el-option :value="10" label="10条/页" />
+          <el-option :value="20" label="20条/页" />
+          <el-option :value="50" label="50条/页" />
+          <el-option :value="100" label="100条/页" />
+        </AdminSelect>
         <div class="page-buttons">
           <button class="page-btn" @click="handleCurrentChange(1)" :disabled="pagination.pageNum === 1">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -192,65 +168,53 @@
       </div>
     </div>
 
-    <transition name="modal">
-      <div class="modal-overlay" v-if="showAddTagDialog" @click.self="showAddTagDialog = false">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h3>{{ editingTag ? '编辑标签' : '添加标签' }}</h3>
-            <button class="modal-close" @click="showAddTagDialog = false">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
-          </div>
-          <div class="modal-body">
-            <div class="form-group">
-              <label>标签名称</label>
-              <input v-model="tagForm.labelName" placeholder="请输入标签名称" />
-            </div>
-            <div class="form-group">
-              <label>排序号</label>
-              <div class="sort-input">
-                <input type="number" v-model="tagForm.sortNum" :min="0" />
-                <span class="input-hint">数值越小越靠前</span>
-              </div>
-            </div>
-            <div class="form-group">
-              <label>所属分类</label>
-              <div class="category-select" @click="showCategoryDropdown = !showCategoryDropdown">
-                <div class="select-value">
-                  <span v-if="tagForm.categoryId">{{ getSelectedCategoryName() }}</span>
-                  <span v-else class="placeholder">请选择分类</span>
-                </div>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </div>
-              <div class="category-dropdown" v-if="showCategoryDropdown">
-                <div 
-                  class="dropdown-item" 
-                  v-for="category in categoryList" 
-                  :key="category.id"
-                  :class="{ active: tagForm.categoryId === category.id }"
-                  @click="selectCategory(category)"
-                >
-                  {{ category.id }} - {{ category.categoryName }}
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button class="btn-secondary" @click="showAddTagDialog = false">取消</button>
-            <button class="btn-primary" @click="saveTag">保存</button>
+    <el-dialog v-model="showAddTagDialog" :title="editingTag ? '编辑标签' : '添加标签'" class="admin-dialog" width="540px" align-center destroy-on-close>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="admin-field-tagmanagement-2">标签名称</label>
+          <input id="admin-field-tagmanagement-2" v-model="tagForm.labelName" placeholder="请输入标签名称" />
+        </div>
+        <div class="form-group">
+          <label>排序号</label>
+          <div class="sort-input">
+            <input type="number" v-model="tagForm.sortNum" :min="0" />
+            <span class="input-hint">数值越小越靠前</span>
           </div>
         </div>
+        <div class="form-group">
+          <label for="admin-tag-category">所属分类</label>
+          <AdminSelect
+            id="admin-tag-category"
+            v-model="tagForm.categoryId"
+            aria-label="所属分类"
+            placeholder="请选择分类"
+            filterable
+          >
+            <el-option
+              v-if="tagForm.categoryId && !categoryList.some(category => category.id === tagForm.categoryId)"
+              :label="`分类 #${tagForm.categoryId}`"
+              :value="tagForm.categoryId"
+            />
+            <el-option
+              v-for="category in categoryList"
+              :key="category.id"
+              :label="`${category.categoryName} (#${category.id})`"
+              :value="category.id"
+            />
+          </AdminSelect>
+        </div>
       </div>
-    </transition>
+      <div class="modal-footer">
+        <button class="btn-secondary" @click="showAddTagDialog = false">取消</button>
+        <button class="btn-primary" @click="saveTag">保存</button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
+import { formatAdminDateTime } from './adminDateTime'
+import AdminSelect from './AdminSelect.vue'
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getLabelPage, addLabel, updateLabel, deleteLabel } from '@/api/modules/question/label'
@@ -259,7 +223,6 @@ import { normalizePageSize } from '@/utils/pagination'
 
 const searchKeyword = ref('')
 const showAddTagDialog = ref(false)
-const showCategoryDropdown = ref(false)
 const editingTag = ref(null)
 
 const tagForm = reactive({
@@ -270,6 +233,7 @@ const tagForm = reactive({
 
 const tagFormRef = ref()
 const loading = ref(false)
+const listError = ref('')
 const tagList = ref([])
 const categoryList = ref([])
 
@@ -299,27 +263,10 @@ const getTagColor = (id) => {
   return colors[id % colors.length]
 }
 
-const formatTime = (time) => {
-  if (!time) return '-'
-  const date = new Date(time)
-  return date.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
-}
-
 const getCategoryName = (categoryId) => {
   if (!categoryId) return '未分配分类'
   const category = categoryList.value.find(c => String(c.id) === String(categoryId))
   return category ? category.categoryName : '未知分类'
-}
-
-const getSelectedCategoryName = () => {
-  if (!tagForm.categoryId) return ''
-  const category = categoryList.value.find(c => c.id === tagForm.categoryId)
-  return category ? `${category.id} - ${category.categoryName}` : ''
-}
-
-const selectCategory = (category) => {
-  tagForm.categoryId = category.id
-  showCategoryDropdown.value = false
 }
 
 const fetchCategoryList = async () => {
@@ -338,6 +285,7 @@ const fetchCategoryList = async () => {
 
 const fetchTagList = async () => {
   loading.value = true
+  listError.value = ''
   try {
     const params = {
       pageNum: pagination.pageNum,
@@ -351,10 +299,10 @@ const fetchTagList = async () => {
       tagList.value = res.data.result
       pagination.total = res.data.total
     } else {
-      ElMessage.error(res.message || '获取标签列表失败')
+      listError.value = res.message || '获取标签列表失败'
     }
   } catch (error) {
-    ElMessage.error('获取标签列表失败')
+    listError.value = '获取标签列表失败'
     console.error('获取标签列表失败:', error)
   } finally {
     loading.value = false
@@ -395,6 +343,7 @@ const editTag = (tag) => {
 
 const deleteTagHandler = (tag) => {
   ElMessageBox.confirm(`确定要删除标签 "${tag.labelName}" 吗？`, '提示', {
+    customClass: 'admin-confirm',
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
@@ -462,7 +411,6 @@ const resetTagForm = () => {
   tagForm.labelName = ''
   tagForm.sortNum = 1
   tagForm.categoryId = ''
-  showCategoryDropdown.value = false
   
   nextTick(() => {
     if (tagFormRef.value) {
@@ -497,16 +445,16 @@ defineExpose({
   flex-wrap: wrap;
 }
 
-.header-info h2 {
+.header-info h1 {
   font-size: 24px;
   font-weight: 700;
-  color: white;
+  color: var(--admin-text);
   margin: 0 0 4px 0;
 }
 
 .header-info p {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
   margin: 0;
 }
 
@@ -524,17 +472,12 @@ defineExpose({
   padding: 0 14px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   transition: all 0.3s ease;
 }
 
-.search-input:focus-within {
-  border-color: rgba(139, 92, 246, 0.5);
-  background: rgba(139, 92, 246, 0.05);
-}
-
 .search-input svg {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--admin-muted);
   flex-shrink: 0;
 }
 
@@ -542,7 +485,7 @@ defineExpose({
   background: transparent;
   border: none;
   outline: none;
-  color: white;
+  color: var(--admin-text);
   font-size: 14px;
   padding: 10px 0;
   width: 200px;
@@ -562,7 +505,7 @@ defineExpose({
   align-items: center;
   gap: 6px;
   padding: 10px 18px;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -572,7 +515,7 @@ defineExpose({
 
 .btn-primary {
   background: linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%);
-  color: white;
+  color: var(--admin-text);
 }
 
 .btn-primary:hover {
@@ -583,17 +526,17 @@ defineExpose({
 .btn-secondary {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--admin-text);
 }
 
 .btn-secondary:hover {
   background: rgba(255, 255, 255, 0.1);
-  color: white;
+  color: var(--admin-text);
 }
 
 .btn-accent {
   background: linear-gradient(135deg, #22c55e 0%, #4ade80 100%);
-  color: white;
+  color: var(--admin-text);
 }
 
 .btn-accent:hover {
@@ -614,7 +557,7 @@ defineExpose({
   padding: 20px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
+  border-radius: var(--admin-radius-card);
   transition: all 0.3s ease;
 }
 
@@ -626,7 +569,7 @@ defineExpose({
 .stat-icon {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--admin-radius-card);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -655,18 +598,18 @@ defineExpose({
 .stat-value {
   font-size: 28px;
   font-weight: 700;
-  color: white;
+  color: var(--admin-text);
 }
 
 .stat-label {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
 }
 
 .table-container {
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
+  border-radius: var(--admin-radius-card);
   overflow: hidden;
 }
 
@@ -684,7 +627,7 @@ defineExpose({
   text-align: left;
   font-size: 12px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   background: rgba(255, 255, 255, 0.03);
@@ -709,17 +652,6 @@ defineExpose({
   border-bottom: none;
 }
 
-.id-badge {
-  display: inline-flex;
-  padding: 4px 10px;
-  background: rgba(139, 92, 246, 0.15);
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #a78bfa;
-  font-family: 'JetBrains Mono', monospace;
-}
-
 .tag-cell {
   display: flex;
   align-items: center;
@@ -729,11 +661,11 @@ defineExpose({
 .tag-icon {
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: var(--admin-radius-card);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: var(--admin-text);
 }
 
 .tag-info {
@@ -743,34 +675,23 @@ defineExpose({
 
 .tag-name {
   font-weight: 600;
-  color: white;
+  color: var(--admin-text);
   font-size: 14px;
 }
 
 .tag-sort {
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--admin-muted);
 }
 
 .sort-badge {
   display: inline-flex;
   padding: 4px 12px;
   background: rgba(59, 130, 246, 0.15);
-  border-radius: 20px;
+  border-radius: var(--admin-radius-panel);
   font-size: 13px;
   font-weight: 600;
   color: #60a5fa;
-}
-
-.category-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: rgba(34, 197, 94, 0.1);
-  border-radius: 8px;
-  font-size: 13px;
-  color: #4ade80;
 }
 
 .creator-info {
@@ -780,12 +701,12 @@ defineExpose({
 
 .creator-name {
   font-size: 13px;
-  color: white;
+  color: var(--admin-text);
 }
 
 .creator-time {
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--admin-muted);
 }
 
 .action-buttons-cell {
@@ -796,7 +717,7 @@ defineExpose({
 .action-btn {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--admin-radius-control);
   border: none;
   cursor: pointer;
   display: flex;
@@ -834,7 +755,7 @@ defineExpose({
   flex-direction: column;
   align-items: center;
   text-align: center;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--admin-muted);
 }
 
 .empty-state svg {
@@ -844,7 +765,7 @@ defineExpose({
 .empty-state h3 {
   font-size: 16px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--admin-muted);
   margin: 0 0 4px 0;
 }
 
@@ -860,12 +781,12 @@ defineExpose({
   padding: 20px;
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
+  border-radius: var(--admin-radius-card);
 }
 
 .pagination-info {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--admin-muted);
 }
 
 .pagination-controls {
@@ -878,8 +799,8 @@ defineExpose({
   padding: 8px 12px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  color: white;
+  border-radius: var(--admin-radius-control);
+  color: var(--admin-text);
   font-size: 13px;
   cursor: pointer;
   outline: none;
@@ -898,10 +819,10 @@ defineExpose({
 .page-btn {
   min-width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--admin-radius-control);
   border: none;
   background: rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--admin-muted);
   font-size: 13px;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -912,7 +833,7 @@ defineExpose({
 
 .page-btn:hover:not(:disabled) {
   background: rgba(139, 92, 246, 0.2);
-  color: white;
+  color: var(--admin-text);
 }
 
 .page-btn:disabled {
@@ -923,62 +844,7 @@ defineExpose({
 .page-info {
   padding: 0 12px;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 20px;
-}
-
-.modal-content {
-  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
-  width: 100%;
-  max-width: 480px;
-  overflow: hidden;
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.modal-header h3 {
-  font-size: 18px;
-  font-weight: 600;
-  color: white;
-  margin: 0;
-}
-
-.modal-close {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  border: none;
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.6);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s ease;
-}
-
-.modal-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: white;
+  color: var(--admin-muted);
 }
 
 .modal-body {
@@ -998,7 +864,7 @@ defineExpose({
   display: block;
   font-size: 13px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--admin-text);
   margin-bottom: 8px;
 }
 
@@ -1007,8 +873,8 @@ defineExpose({
   padding: 12px 16px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  color: white;
+  border-radius: var(--admin-radius-card);
+  color: var(--admin-text);
   font-size: 14px;
   outline: none;
   transition: all 0.3s ease;
@@ -1041,88 +907,12 @@ defineExpose({
   color: rgba(255, 255, 255, 0.3);
 }
 
-.category-select {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.category-select:hover {
-  border-color: rgba(139, 92, 246, 0.5);
-}
-
-.select-value {
-  font-size: 14px;
-  color: white;
-}
-
-.select-value .placeholder {
-  color: rgba(255, 255, 255, 0.3);
-}
-
-.category-select svg {
-  color: rgba(255, 255, 255, 0.4);
-}
-
-.category-dropdown {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  margin-top: 8px;
-  background: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  max-height: 200px;
-  overflow-y: auto;
-  z-index: 10;
-}
-
-.dropdown-item {
-  padding: 12px 16px;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.dropdown-item:hover {
-  background: rgba(139, 92, 246, 0.1);
-  color: white;
-}
-
-.dropdown-item.active {
-  background: rgba(139, 92, 246, 0.15);
-  color: #a78bfa;
-}
-
 .modal-footer {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
   padding: 20px 24px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.modal-enter-active,
-.modal-leave-active {
-  transition: all 0.3s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-
-.modal-enter-from .modal-content,
-.modal-leave-to .modal-content {
-  transform: scale(0.95);
 }
 
 @media (max-width: 768px) {
@@ -1162,4 +952,6 @@ defineExpose({
     justify-content: space-between;
   }
 }
+
+
 </style>
