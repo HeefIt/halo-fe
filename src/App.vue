@@ -8,20 +8,25 @@
 -->
 <template>
   <div
-    id="app"
-    :class="{
+      id="app"
+      :class="{
       'app-shell': true,
       'app-shell--internal': isInternalRoute,
       'app-shell--external': !isInternalRoute
     }"
   >
-    <router-view />
+    <router-view/>
+    <HaloConfirm ref="confirmDialog"/>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import {computed, provide, ref} from 'vue'
+import {useRoute} from 'vue-router'
+import HaloConfirm from './components/HaloConfirm.vue'
+
+const confirmDialog = ref(null)
+provide('haloConfirm', details => confirmDialog.value.open(details))
 
 // App.vue 作为根组件，只负责渲染路由视图
 const route = useRoute()

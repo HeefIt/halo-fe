@@ -1,7 +1,7 @@
 <template>
   <div class="practice" v-loading="loading">
-    <Header />
-    
+    <Header/>
+
     <main class="main">
       <div class="practice-container">
         <div class="problem-header">
@@ -11,7 +11,7 @@
             </svg>
             返回
           </button>
-          
+
           <div class="problem-meta">
             <h1 class="problem-title">{{ currentProblem.subjectName }}</h1>
             <div class="problem-tags">
@@ -24,7 +24,7 @@
               </span>
             </div>
           </div>
-          
+
           <div class="problem-nav">
             <button class="nav-btn" @click="prevProblem" :disabled="!hasPrevProblem">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -40,68 +40,68 @@
             </button>
           </div>
         </div>
-        
+
         <div class="problem-content">
           <div v-if="currentProblem.optionList && currentProblem.optionList.length > 0" class="options-section">
             <h3 class="section-title">选择答案</h3>
-            
+
             <div v-if="currentProblem.subjectType === 1" class="options-grid">
               <button
-                v-for="option in currentProblem.optionList"
-                :key="option.optionType"
-                class="option-card"
-                :class="{ selected: selectedOption === option.optionType }"
-                @click="selectedOption = option.optionType"
+                  v-for="option in currentProblem.optionList"
+                  :key="option.optionType"
+                  class="option-card"
+                  :class="{ selected: selectedOption === option.optionType }"
+                  @click="selectedOption = option.optionType"
               >
                 <span class="option-letter">{{ getOptionLabel(option.optionType) }}</span>
                 <span class="option-text">{{ option.optionContent }}</span>
               </button>
             </div>
-            
+
             <div v-else-if="currentProblem.subjectType === 2" class="options-grid">
               <button
-                v-for="option in currentProblem.optionList"
-                :key="option.optionType"
-                class="option-card"
-                :class="{ selected: selectedOptions.includes(option.optionType) }"
-                @click="toggleOption(option.optionType)"
+                  v-for="option in currentProblem.optionList"
+                  :key="option.optionType"
+                  class="option-card"
+                  :class="{ selected: selectedOptions.includes(option.optionType) }"
+                  @click="toggleOption(option.optionType)"
               >
                 <span class="option-letter">{{ getOptionLabel(option.optionType) }}</span>
                 <span class="option-text">{{ option.optionContent }}</span>
                 <span v-if="selectedOptions.includes(option.optionType)" class="check-icon">✓</span>
               </button>
             </div>
-            
+
             <div v-else-if="currentProblem.subjectType === 3" class="options-row">
               <button
-                class="option-card option-card-large"
-                :class="{ selected: selectedOption === 1 }"
-                @click="selectedOption = 1"
+                  class="option-card option-card-large"
+                  :class="{ selected: selectedOption === 1 }"
+                  @click="selectedOption = 1"
               >
                 <span class="option-letter">A</span>
                 <span class="option-text">正确</span>
               </button>
               <button
-                class="option-card option-card-large"
-                :class="{ selected: selectedOption === 0 }"
-                @click="selectedOption = 0"
+                  class="option-card option-card-large"
+                  :class="{ selected: selectedOption === 0 }"
+                  @click="selectedOption = 0"
               >
                 <span class="option-letter">B</span>
                 <span class="option-text">错误</span>
               </button>
             </div>
           </div>
-          
+
           <div v-else-if="currentProblem.subjectType === 4" class="answer-section">
             <h3 class="section-title">你的答案</h3>
             <textarea
-              v-model="userAnswer"
-              class="answer-input"
-              placeholder="请在此处输入你的答案..."
-              rows="8"
+                v-model="userAnswer"
+                class="answer-input"
+                placeholder="请在此处输入你的答案..."
+                rows="8"
             ></textarea>
           </div>
-          
+
           <div class="actions-section">
             <button class="btn btn-primary" @click="submitAnswer">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -117,6 +117,10 @@
               </svg>
               查看解析
             </button>
+            <RouterLink v-if="studySubjectContext" class="btn btn-secondary"
+                        :to="{ name: 'HaloStudyAgent', query: studySubjectContext }">
+              问学习搭子
+            </RouterLink>
           </div>
         </div>
       </div>
@@ -134,30 +138,30 @@
               </svg>
             </button>
           </div>
-          
+
           <div class="drawer-tabs">
-            <button 
-              class="tab-btn" 
-              :class="{ active: activeTab === 'subject' }"
-              @click="activeTab = 'subject'"
+            <button
+                class="tab-btn"
+                :class="{ active: activeTab === 'subject' }"
+                @click="activeTab = 'subject'"
             >
               题目解析
             </button>
-            <button 
-              class="tab-btn" 
-              :class="{ active: activeTab === 'ai' }"
-              @click="activeTab = 'ai'"
+            <button
+                class="tab-btn"
+                :class="{ active: activeTab === 'ai' }"
+                @click="activeTab = 'ai'"
             >
               AI解析
             </button>
           </div>
-          
+
           <div class="drawer-content">
             <div v-if="activeTab === 'subject'" class="analysis-section">
               <div class="analysis-text">{{ currentProblem.subjectParse }}</div>
-              
+
               <div class="divider"></div>
-              
+
               <div class="correct-answer">
                 <h4>正确答案</h4>
                 <div class="answer-box">
@@ -168,7 +172,7 @@
                 </div>
               </div>
             </div>
-            
+
             <div v-else class="analysis-section">
               <div v-if="aiAnalysisLoading && !aiAnalysisContent" class="ai-loading">
                 <div class="loading-spinner"></div>
@@ -183,14 +187,14 @@
               </div>
             </div>
           </div>
-          
+
           <div class="drawer-footer">
             <button class="btn btn-secondary" @click="showAnalysis = false">关闭</button>
-            <button 
-              v-if="activeTab === 'ai'" 
-              class="btn btn-primary" 
-              @click="analyzeWithAI"
-              :disabled="aiAnalysisLoading"
+            <button
+                v-if="activeTab === 'ai'"
+                class="btn btn-primary"
+                @click="analyzeWithAI"
+                :disabled="aiAnalysisLoading"
             >
               {{ aiAnalysisLoading ? '解析中...' : aiAnalysisContent ? '重新解析' : 'AI解析' }}
             </button>
@@ -202,15 +206,16 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed, watch, onBeforeUnmount } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { getSubjectInfo } from '@/api/modules/question/subject'
-import { startPracticeSession, submitPracticeAnswer } from '@/api/modules/question/practiceSession'
-import { analyzeSubjectWithAI, analyzeSubjectWithAIStream } from '@/api/modules/ai/practice'
-import { usePracticeStore } from '@/stores/modules/practice'
-import { renderAiMarkdown } from '@/utils/aiMarkdown'
+import {ref, reactive, onMounted, computed, watch, onBeforeUnmount} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
+import {ElMessage} from 'element-plus'
+import {getSubjectInfo} from '@/api/modules/question/subject'
+import {startPracticeSession, submitPracticeAnswer} from '@/api/modules/question/practiceSession'
+import {analyzeSubjectWithAI, analyzeSubjectWithAIStream} from '@/api/modules/ai/practice'
+import {usePracticeStore} from '@/stores/modules/practice'
+import {renderAiMarkdown} from '@/utils/aiMarkdown'
 import Header from '@/layouts/AppHeader.vue'
+import {readStudySubjectContext} from '@/pages/ai/agentPresentation'
 
 const route = useRoute()
 const router = useRouter()
@@ -220,7 +225,7 @@ const loading = ref(false)
 const showAnalysis = ref(false)
 const activeTab = ref('subject')
 const aiAnalysisContent = ref('')
-const aiAnalysisHtml = computed(() => renderAiMarkdown(aiAnalysisContent.value, { practiceAnalysis: true }))
+const aiAnalysisHtml = computed(() => renderAiMarkdown(aiAnalysisContent.value, {practiceAnalysis: true}))
 const aiAnalysisLoading = ref(false)
 const aiAnalysisError = ref('')
 
@@ -246,24 +251,29 @@ const startTime = ref(null)
 
 const hasPrevProblem = computed(() => practiceStore.hasPrevProblem)
 const hasNextProblem = computed(() => practiceStore.hasNextProblem)
+const studySubjectContext = computed(() => {
+  const resourceId = route.params.id
+  if (loading.value || resourceId !== String(currentProblem.id)) return null
+  return readStudySubjectContext({sourceType: 'subject', resourceId})
+})
 
 const getDifficultyClass = (difficulty) => {
-  const map = { 1: 'easy', 2: 'medium', 3: 'hard' }
+  const map = {1: 'easy', 2: 'medium', 3: 'hard'}
   return map[difficulty] || 'easy'
 }
 
 const getDifficultyLabel = (difficulty) => {
-  const map = { 1: '简单', 2: '中等', 3: '困难' }
+  const map = {1: '简单', 2: '中等', 3: '困难'}
   return map[difficulty] || ''
 }
 
 const getSubjectTypeLabel = (type) => {
-  const map = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题' }
+  const map = {1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题'}
   return map[type] || ''
 }
 
 const getOptionLabel = (optionType) => {
-  const map = { 1: 'A', 2: 'B', 3: 'C', 4: 'D', 5: 'E', 6: 'F' }
+  const map = {1: 'A', 2: 'B', 3: 'C', 4: 'D', 5: 'E', 6: 'F'}
   return map[optionType] || ''
 }
 
@@ -285,10 +295,10 @@ const getCorrectAnswerForSingleChoice = () => {
 const getCorrectAnswerForMultipleChoice = () => {
   if (!currentProblem.optionList) return ''
   return currentProblem.optionList
-    .filter(option => option.isCorrect === 1)
-    .map(option => getOptionLabel(option.optionType))
-    .sort()
-    .join('')
+      .filter(option => option.isCorrect === 1)
+      .map(option => getOptionLabel(option.optionType))
+      .sort()
+      .join('')
 }
 
 const getCorrectAnswerForTrueFalse = () => {
@@ -310,7 +320,7 @@ const checkAnswer = (userAnswer, correctAnswer) => {
 const submitAnswer = async () => {
   let answer = ''
   let correctAnswer = ''
-  
+
   if (currentProblem.subjectType === 1) {
     answer = selectedOption.value !== null ? getOptionLabel(selectedOption.value) : ''
     const correctOption = currentProblem.optionList.find(option => option.isCorrect === 1)
@@ -318,27 +328,27 @@ const submitAnswer = async () => {
   } else if (currentProblem.subjectType === 2) {
     answer = selectedOptions.value.map(option => getOptionLabel(option)).sort().join('')
     correctAnswer = currentProblem.optionList
-      .filter(option => option.isCorrect === 1)
-      .map(option => getOptionLabel(option.optionType))
-      .sort()
-      .join('')
+        .filter(option => option.isCorrect === 1)
+        .map(option => getOptionLabel(option.optionType))
+        .sort()
+        .join('')
   } else if (currentProblem.subjectType === 3) {
     answer = selectedOption.value === 1 ? 'A' : selectedOption.value === 0 ? 'B' : ''
     correctAnswer = currentProblem.optionList[0].isCorrect === 1 ? 'A' : 'B'
   } else {
     answer = userAnswer.value
   }
-  
-  const hasAnswer = (currentProblem.subjectType === 1 && selectedOption.value !== null) || 
-                    (currentProblem.subjectType === 3 && selectedOption.value !== null) ||
-                    (currentProblem.subjectType === 2 && selectedOptions.value.length > 0) ||
-                    (currentProblem.subjectType === 4 && userAnswer.value.trim() !== '')
-  
+
+  const hasAnswer = (currentProblem.subjectType === 1 && selectedOption.value !== null) ||
+      (currentProblem.subjectType === 3 && selectedOption.value !== null) ||
+      (currentProblem.subjectType === 2 && selectedOptions.value.length > 0) ||
+      (currentProblem.subjectType === 4 && userAnswer.value.trim() !== '')
+
   if (!hasAnswer) {
     ElMessage.warning('请先作答')
     return
   }
-  
+
   const endTime = new Date()
   const timeCost = startTime.value ? Math.floor((endTime - startTime.value) / 1000) : 0
 
@@ -357,8 +367,8 @@ const saveRecord = async (answer, timeCost) => {
   for (let attempt = 0; attempt < 2; attempt++) {
     const practiceSessionId = await ensurePracticeSession(attempt > 0)
     const problemSnapshot = practiceStore.problemList.length > 0
-      ? practiceStore.problemList
-      : [{ id: currentProblem.id, subjectType: currentProblem.subjectType }]
+        ? practiceStore.problemList
+        : [{id: currentProblem.id, subjectType: currentProblem.subjectType}]
     const context = practiceStore.practiceContext || {}
     const recordData = {
       practiceSessionId,
@@ -402,8 +412,8 @@ const ensurePracticeSession = async (forceRecreate = false) => {
   }
 
   const problemSnapshot = practiceStore.problemList.length > 0
-    ? practiceStore.problemList
-    : [{ id: currentProblem.id, subjectType: currentProblem.subjectType }]
+      ? practiceStore.problemList
+      : [{id: currentProblem.id, subjectType: currentProblem.subjectType}]
   const context = practiceStore.practiceContext || {}
   const res = await startPracticeSession({
     sourceType: context.sourceType ?? 1,
@@ -411,8 +421,8 @@ const ensurePracticeSession = async (forceRecreate = false) => {
     categoryId: context.categoryId ?? null,
     categoryNameSnapshot: context.categoryNameSnapshot || currentProblem.subjectName || '题库练习',
     labelNames: Array.isArray(context.labelNames) && context.labelNames.length > 0
-      ? context.labelNames
-      : currentProblem.labelName || [],
+        ? context.labelNames
+        : currentProblem.labelName || [],
     subjectIds: problemSnapshot.map((item) => Number(item.id)).filter(Boolean)
   })
 
@@ -503,7 +513,7 @@ const fetchSubjectInfo = async (problemId) => {
     if (res.code === 200) {
       Object.assign(currentProblem, res.data)
       if (practiceStore.problemList.length === 0) {
-        practiceStore.setProblemList([{ id: res.data.id, subjectType: res.data.subjectType }])
+        practiceStore.setProblemList([{id: res.data.id, subjectType: res.data.subjectType}])
       }
       if (currentProblem.subjectType === 1 || currentProblem.subjectType === 3) {
         selectedOption.value = null
@@ -575,9 +585,9 @@ const buildUserAnswerForAI = () => {
 
   if (currentProblem.subjectType === 2) {
     return selectedOptions.value
-      .map((optionType) => getOptionLabel(optionType))
-      .sort()
-      .join('')
+        .map((optionType) => getOptionLabel(optionType))
+        .sort()
+        .join('')
   }
 
   if (currentProblem.subjectType === 3) {
@@ -919,6 +929,7 @@ onBeforeUnmount(() => {
 
 .actions-section {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: var(--spacing-md);
   padding-top: var(--spacing-xl);
@@ -1104,7 +1115,9 @@ onBeforeUnmount(() => {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .ai-content {
@@ -1170,16 +1183,16 @@ onBeforeUnmount(() => {
     flex-direction: column;
     align-items: flex-start;
   }
-  
+
   .problem-nav {
     width: 100%;
     justify-content: flex-end;
   }
-  
+
   .options-grid {
     grid-template-columns: 1fr;
   }
-  
+
   .drawer {
     width: 100%;
   }

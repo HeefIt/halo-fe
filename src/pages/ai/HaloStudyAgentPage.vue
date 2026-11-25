@@ -1,21 +1,21 @@
 <template>
   <div class="ai-zone app-shell app-shell--internal">
     <main class="ai-zone__main">
-      <AIToolHeader />
+      <AIToolHeader/>
 
       <section class="ai-workbench partner-workbench" aria-label="学习搭子">
         <ChatHistory
-          class="partner-history"
-          :groups="historyGroups"
-          :active-session-id="currentSessionId"
-          :busy="busy"
-          :loading="isHistoryLoading"
-          :error="historyError"
-          @select="openConversation"
-          @create="newConversation"
-          @rename="renameSession"
-          @delete="deleteSession"
-          @retry="loadHistory()"
+            class="partner-history"
+            :groups="historyGroups"
+            :active-session-id="currentSessionId"
+            :busy="busy"
+            :loading="isHistoryLoading"
+            :error="historyError"
+            @select="openConversation"
+            @create="newConversation"
+            @rename="renameSession"
+            @delete="deleteSession"
+            @retry="loadHistory()"
         />
 
         <section class="partner-stage" aria-labelledby="partner-title">
@@ -25,18 +25,27 @@
               <p :title="currentSession?.title">{{ currentSession?.title || '结合站内资料，把学习问题变成行动。' }}</p>
             </div>
             <div class="partner-tools">
-              <button class="ai-workbench__button partner-history-trigger" type="button" aria-haspopup="dialog" @click="historyOpen = true">
-                <el-icon aria-hidden="true"><Clock /></el-icon>
+              <button class="ai-workbench__button partner-history-trigger" type="button" aria-haspopup="dialog"
+                      @click="historyOpen = true">
+                <el-icon aria-hidden="true">
+                  <Clock/>
+                </el-icon>
                 历史
               </button>
               <button class="ai-workbench__button" type="button" aria-haspopup="dialog" @click="settingsOpen = true">
-                <el-icon aria-hidden="true"><Setting /></el-icon>
+                <el-icon aria-hidden="true">
+                  <Setting/>
+                </el-icon>
                 回答设置
               </button>
               <button class="ai-workbench__button" type="button" aria-haspopup="dialog" @click="traceOpen = true">
-                <el-icon aria-hidden="true"><Operation /></el-icon>
+                <el-icon aria-hidden="true">
+                  <Operation/>
+                </el-icon>
                 运行轨迹
-                <span v-if="currentTrace?.steps.length" class="partner-tools__count">{{ currentTrace.steps.length }}</span>
+                <span v-if="currentTrace?.steps.length" class="partner-tools__count">{{
+                    currentTrace.steps.length
+                  }}</span>
               </button>
             </div>
           </header>
@@ -45,38 +54,44 @@
             <div class="partner-column">
               <p v-if="isHistoryLoading || isSelecting" class="partner-status" role="status">正在读取会话…</p>
               <div v-else-if="!messages.length" class="partner-welcome">
-                <el-icon aria-hidden="true"><ChatLineRound /></el-icon>
+                <el-icon aria-hidden="true">
+                  <ChatLineRound/>
+                </el-icon>
                 <h2>今天想练什么？</h2>
                 <p>可以让学习搭子结合练习记录和站内资料帮你选题，也可以一起拆一个学习目标。</p>
                 <div class="partner-prompts">
-                  <button v-for="prompt in quickPrompts" :key="prompt" type="button" :disabled="busy" @click="usePrompt(prompt)">
+                  <button v-for="prompt in quickPrompts" :key="prompt" type="button" :disabled="busy"
+                          @click="usePrompt(prompt)">
                     {{ prompt }}
-                    <el-icon aria-hidden="true"><ArrowRight /></el-icon>
+                    <el-icon aria-hidden="true">
+                      <ArrowRight/>
+                    </el-icon>
                   </button>
                 </div>
               </div>
 
               <template v-else>
                 <article
-                  v-for="(message, index) in messages"
-                  :key="`${currentSessionId}-${index}`"
-                  class="study-message"
-                  :class="{ 'study-message--user': isUserMessage(message), 'study-message--anchor': index === latestStart }"
+                    v-for="(message, index) in messages"
+                    :key="`${currentSessionId}-${index}`"
+                    class="study-message"
+                    :class="{ 'study-message--user': isUserMessage(message), 'study-message--anchor': index === latestStart }"
                 >
                   <header class="study-message__byline">
                     <strong>{{ isUserMessage(message) ? '你' : 'Halo 学习搭子' }}</strong>
                     <span v-if="formatAgentTime(message)">{{ formatAgentTime(message) }}</span>
                   </header>
-                  <div v-if="isUserMessage(message)" class="study-message__question ai-markdown" v-html="renderAiMarkdown(userGoal(message))"></div>
+                  <div v-if="isUserMessage(message)" class="study-message__question ai-markdown"
+                       v-html="renderAiMarkdown(userGoal(message))"></div>
                   <StudyAnswer
-                    v-else
-                    :message="message"
-                    :session-id="currentSessionId"
-                    :index="index"
-                    :busy="busy"
-                    :allow-retry="index === messages.length - 1 && latestUserIndex >= 0"
-                    @regenerate="regenerateAnswer"
-                    @retry="retryAnswer"
+                      v-else
+                      :message="message"
+                      :session-id="currentSessionId"
+                      :index="index"
+                      :busy="busy"
+                      :allow-retry="index === messages.length - 1 && latestUserIndex >= 0"
+                      @regenerate="regenerateAnswer"
+                      @retry="retryAnswer"
                   />
                 </article>
               </template>
@@ -86,20 +101,26 @@
           <div class="partner-dock">
             <form class="partner-column partner-compose" @submit.prevent="sendMessage">
               <textarea
-                ref="inputRef"
-                v-model="draft"
-                class="ai-workbench__control"
-                rows="2"
-                :disabled="busy"
-                aria-label="询问学习搭子"
-                placeholder="例如：根据最近的练习，帮我选几道该复习的题。"
-                @keydown="handleComposerKey"
+                  ref="inputRef"
+                  v-model="draft"
+                  class="ai-workbench__control"
+                  rows="2"
+                  :disabled="busy"
+                  aria-label="询问学习搭子"
+                  placeholder="例如：根据最近的练习，帮我选几道该复习的题。"
+                  @keydown="handleComposerKey"
               ></textarea>
               <div class="partner-compose__tools">
                 <p :title="sourceSummary">{{ sourceSummary }}</p>
-                <button class="ai-workbench__button ai-workbench__button--primary" type="submit" :disabled="!draft.trim() || busy">
+                <button v-if="streamController" class="ai-workbench__button" type="button" @click="stopReply">
+                  停止回复
+                </button>
+                <button v-else class="ai-workbench__button ai-workbench__button--primary" type="submit"
+                        :disabled="!draft.trim() || busy">
                   {{ isRunning ? '正在回复…' : '发送问题' }}
-                  <el-icon aria-hidden="true"><ArrowUp /></el-icon>
+                  <el-icon aria-hidden="true">
+                    <ArrowUp/>
+                  </el-icon>
                 </button>
               </div>
             </form>
@@ -107,19 +128,20 @@
         </section>
       </section>
 
-      <AgentSidePanel v-model="historyOpen" title="学习搭子历史会话" direction="ltr" size="min(326px, 90vw)" @opened="historyRef?.scrollToActive()">
+      <AgentSidePanel v-model="historyOpen" title="学习搭子历史会话" direction="ltr" size="min(326px, 90vw)"
+                      @opened="historyRef?.scrollToActive()">
         <ChatHistory
-          ref="historyRef"
-          :groups="historyGroups"
-          :active-session-id="currentSessionId"
-          :busy="busy"
-          :loading="isHistoryLoading"
-          :error="historyError"
-          @select="openConversation"
-          @create="newConversation"
-          @rename="renameSession"
-          @delete="deleteSession"
-          @retry="loadHistory()"
+            ref="historyRef"
+            :groups="historyGroups"
+            :active-session-id="currentSessionId"
+            :busy="busy"
+            :loading="isHistoryLoading"
+            :error="historyError"
+            @select="openConversation"
+            @create="newConversation"
+            @rename="renameSession"
+            @delete="deleteSession"
+            @retry="loadHistory()"
         />
       </AgentSidePanel>
 
@@ -127,64 +149,56 @@
         <div class="partner-settings">
           <p>设置仅影响下一次回答，不会改变已经生成的内容。</p>
           <fieldset :disabled="isRunning">
-            <legend>参考资料</legend>
-            <label class="partner-check"><input v-model="includeRecentPractice" type="checkbox"> 最近练习记录</label>
+            <legend>允许按需使用的数据源</legend>
+            <label class="partner-check"><input v-model="includeRecentPractice" type="checkbox"> 我的练习记录</label>
+            <label v-if="includeRecentPractice" class="partner-setting-field">
+              <span>练习统计默认区间</span>
+              <HaloSelect v-model="timeRangeDays" :disabled="isRunning" aria-label="练习统计默认区间">
+                <el-option :value="3" label="近 3 天"/>
+                <el-option :value="7" label="近 7 天"/>
+                <el-option :value="14" label="近 14 天"/>
+              </HaloSelect>
+            </label>
+            <label class="partner-check"><input v-model="includeQuestionRecommendations" type="checkbox"> 允许从题库找题</label>
             <label class="partner-check"><input v-model="enableRag" type="checkbox"> 知识库</label>
-            <label class="partner-check"><input v-model="includeCommunityContent" type="checkbox"> 博客和社区</label>
             <label v-if="enableRag" class="partner-setting-field">
               <span>知识库编号 <small>选填</small></span>
               <input
-                v-model.trim="knowledgeBaseId"
-                class="ai-workbench__control"
-                type="text"
-                inputmode="numeric"
-                placeholder="留空时自动选择"
-                :aria-invalid="!knowledgeIdValid"
-                :aria-describedby="knowledgeIdValid ? undefined : 'study-knowledge-id-error'"
+                  v-model.trim="knowledgeBaseId"
+                  class="ai-workbench__control"
+                  type="text"
+                  inputmode="numeric"
+                  placeholder="留空时自动选择"
+                  :aria-invalid="!knowledgeIdValid"
+                  :aria-describedby="knowledgeIdValid ? undefined : 'study-knowledge-id-error'"
               >
             </label>
-            <p v-if="!knowledgeIdValid" id="study-knowledge-id-error" class="partner-settings__error" role="alert">请填写有效的数字编号，或留空自动选择。</p>
+            <p v-if="!knowledgeIdValid" id="study-knowledge-id-error" class="partner-settings__error" role="alert">
+              请填写有效的数字编号，或留空自动选择。</p>
           </fieldset>
           <fieldset :disabled="isRunning">
-            <legend>回答内容</legend>
-            <div class="partner-setting-fields">
-              <label class="partner-setting-field">
-                <span>练习分析区间</span>
-                <select v-model.number="timeRangeDays" class="ai-workbench__control">
-                  <option :value="3">近 3 天</option>
-                  <option :value="7">近 7 天</option>
-                  <option :value="14">近 14 天</option>
-                </select>
-              </label>
-              <label class="partner-setting-field">
-                <span>复习计划天数</span>
-                <select v-model.number="planDays" class="ai-workbench__control">
-                  <option :value="1">1 天</option>
-                  <option :value="3">3 天</option>
-                  <option :value="7">7 天</option>
-                </select>
-              </label>
-            </div>
-            <label class="partner-check"><input v-model="includeQuestionRecommendations" type="checkbox"> 附带推荐题目</label>
+            <legend>回复方式</legend>
             <label class="partner-check"><input v-model="useStreaming" type="checkbox"> 流式回复</label>
           </fieldset>
-          <button class="ai-workbench__button ai-workbench__button--primary" type="button" :disabled="!knowledgeIdValid" @click="settingsOpen = false">完成</button>
+          <button class="ai-workbench__button ai-workbench__button--primary" type="button" :disabled="!knowledgeIdValid"
+                  @click="settingsOpen = false">完成
+          </button>
         </div>
       </AgentSidePanel>
 
       <AgentSidePanel v-model="traceOpen" title="运行轨迹">
-        <StudyTrace :trace="currentTrace" />
+        <StudyTrace :trace="currentTrace"/>
       </AgentSidePanel>
     </main>
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { ArrowRight, ArrowUp, ChatLineRound, Clock, Operation, Setting } from '@element-plus/icons-vue'
-import { useRoute } from 'vue-router'
-import { useUserStore } from '@/stores/modules/user'
-import { renderAiMarkdown } from '@/utils/aiMarkdown'
+import HaloSelect from '@/components/HaloSelect.vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef} from 'vue'
+import {ArrowRight, ArrowUp, ChatLineRound, Clock, Operation, Setting} from '@element-plus/icons-vue'
+import {useRoute} from 'vue-router'
+import {renderAiMarkdown} from '@/utils/aiMarkdown'
 import {
   createHaloStudySession,
   deleteHaloStudySession,
@@ -196,8 +210,16 @@ import {
   runHaloStudyStream,
   updateHaloStudySessionTitle
 } from '@/api/modules/ai/haloStudyAgent'
-import { formatAgentTime, isAssistantMessage, isUserMessage, runResultBody, userGoal } from './agentPresentation'
-import { useAgentSessions } from './useAgentSessions'
+import {
+  formatAgentTime,
+  isAssistantMessage,
+  isUserMessage,
+  readStudyResourceId,
+  readStudySubjectContext,
+  runResultBody,
+  userGoal
+} from './agentPresentation'
+import {useAgentSessions} from './useAgentSessions'
 import AgentSidePanel from './components/AgentSidePanel.vue'
 import AIToolHeader from './components/AIToolHeader.vue'
 import ChatHistory from './components/ChatHistory.vue'
@@ -205,7 +227,7 @@ import StudyAnswer from './components/StudyAnswer.vue'
 import StudyTrace from './components/StudyTrace.vue'
 
 const route = useRoute()
-const user = useUserStore()
+const subjectContext = computed(() => readStudySubjectContext(route.query))
 const {
   currentSession, currentSessionId, historyGroups, isHistoryLoading, historyError, isSelecting, sessionBusy,
   loadHistory, selectSession, createSession, renameSession, deleteSession, appendMessage, updateLastReply, syncAfterRun
@@ -217,7 +239,7 @@ const {
   remove: deleteHaloStudySession
 })
 
-const draft = ref('')
+const draft = ref(subjectContext.value ? '给我这道题的一点提示，不要直接告诉我答案。' : '')
 const inputRef = ref(null)
 const threadRef = ref(null)
 const historyRef = ref(null)
@@ -225,13 +247,12 @@ const historyOpen = ref(false)
 const settingsOpen = ref(false)
 const traceOpen = ref(false)
 const isRunning = ref(false)
+const streamController = shallowRef(null)
 const useStreaming = ref(true)
 const enableRag = ref(true)
 const includeRecentPractice = ref(true)
 const includeQuestionRecommendations = ref(true)
-const includeCommunityContent = ref(true)
 const timeRangeDays = ref(7)
-const planDays = ref(3)
 const knowledgeBaseId = ref('')
 const tracesBySession = reactive(new Map())
 
@@ -242,23 +263,22 @@ const latestStart = computed(() => latestUserIndex.value < 0 ? messages.value.le
 const currentTrace = computed(() => tracesBySession.get(currentSessionId.value) || null)
 const knowledgeIdValid = computed(() => {
   if (!enableRag.value || !knowledgeBaseId.value) return true
-  const value = Number(knowledgeBaseId.value)
-  return /^\d+$/.test(knowledgeBaseId.value) && Number.isSafeInteger(value) && value > 0
+  return Boolean(readStudyResourceId(knowledgeBaseId.value))
 })
 
 const sourceSummary = computed(() => {
   const sources = []
+  if (includeQuestionRecommendations.value && subjectContext.value) sources.push(`当前题目 #${subjectContext.value.resourceId}`)
   if (includeRecentPractice.value) sources.push('练习记录')
+  if (includeQuestionRecommendations.value) sources.push('题库')
   if (enableRag.value) sources.push('知识库')
-  if (includeCommunityContent.value) sources.push('博客社区')
-  return sources.length ? `回答可参考：${sources.join('、')}` : '没有选用额外参考资料'
+  return sources.length ? `按需参考：${sources.join('、')}` : '没有选用额外参考资料'
 })
 
 const quickPrompts = ref([
   '根据我最近的练习记录，推荐几道应该复习的题',
   '结合知识库资料，帮我复习 Spring Boot 自动配置',
-  '我要准备 Java 后端面试，帮我制定三天学习计划',
-  '站内有哪些博客或社区内容适合我继续学习？'
+  '我要准备 Java 后端面试，帮我制定三天学习计划'
 ])
 
 const usePrompt = (prompt) => {
@@ -295,6 +315,7 @@ const handleComposerKey = (event) => {
 
 const sendMessage = () => ask(draft.value, false, true)
 const retryAnswer = () => ask(userGoal(messages.value[latestUserIndex.value]), true)
+const stopReply = () => streamController.value?.abort()
 
 const regenerateAnswer = (index) => {
   const question = messages.value[index - 1]
@@ -304,7 +325,7 @@ const regenerateAnswer = (index) => {
 const readTraceSteps = async (trace) => {
   if (!trace.runId || trace.steps.length) return
   try {
-    const response = await getHaloStudyRunSteps(trace.runId, user.userId)
+    const response = await getHaloStudyRunSteps(trace.runId)
     if (response.success && Array.isArray(response.data)) trace.steps = response.data
   } catch {
     // 回答可先阅读，轨迹查询失败不影响结果。
@@ -342,28 +363,27 @@ const ask = async (text, retry = false, consumeDraft = false) => {
     const session = currentSession.value || await createSession(goal)
     if (!session) return
     const sessionId = session.sessionId
-    trace = reactive({ runId: '', steps: [], status: 'running' })
+    trace = reactive({runId: '', steps: [], status: 'running'})
     tracesBySession.set(sessionId, trace)
     const payload = {
       sessionId,
       goal,
-      knowledgeBaseId: enableRag.value && knowledgeBaseId.value ? Number(knowledgeBaseId.value) : null,
+      ...subjectContext.value,
+      knowledgeBaseId: enableRag.value && knowledgeBaseId.value ? readStudyResourceId(knowledgeBaseId.value) : null,
       enableRag: enableRag.value,
       includeRecentPractice: includeRecentPractice.value,
       includeQuestionRecommendations: includeQuestionRecommendations.value,
-      includeCommunityContent: includeCommunityContent.value,
+      includeCommunityContent: false,
       recommendedSubjectLimit: 5,
       timeRangeDays: timeRangeDays.value,
-      planDays: planDays.value,
-      enableTrace: true,
-      maxSteps: 8
+      enableTrace: true
     }
 
     if (retry && isAssistantMessage(messages.value.at(-1))) {
-      updateLastReply('正在重新准备学习建议…', 'pending')
+      updateLastReply('正在重新准备回答…', 'pending')
     } else {
       if (!retry) appendMessage('user', goal)
-      appendMessage('assistant', '正在查找相关学习资料…', { state: 'pending' })
+      appendMessage('assistant', '正在准备回答…', {state: 'pending'})
     }
     if (consumeDraft) draft.value = ''
     await revealLatestTurn()
@@ -373,20 +393,28 @@ const ask = async (text, retry = false, consumeDraft = false) => {
     let streamText = ''
     let errorText = ''
     if (useStreaming.value) {
-      await runHaloStudyStream(payload, user.userId, (event) => {
-        if (!event?.type) return
-        if (event.runId) trace.runId = event.runId
-        if (event.type === 'start') updateLastReply(event.content || '正在查找相关学习资料…', 'pending')
-        else if (['plan', 'tool', 'rag', 'final'].includes(event.type)) recordTraceStep(trace, event)
-        else if (event.type === 'chunk') {
-          streamText += event.content || ''
-          if (streamText.trim()) updateLastReply(streamText, 'streaming')
-        } else if (event.type === 'done') packet = event
-        else if (event.type === 'error') errorText = event.content || '回答未完成。'
-      })
+      const controller = new AbortController()
+      streamController.value = controller
+      try {
+        await runHaloStudyStream(payload, (event) => {
+          if (!event?.type) return
+          if (event.runId) trace.runId = event.runId
+          if (event.type === 'start') updateLastReply(event.content || '正在准备回答…', 'pending')
+          else if (['plan', 'tool', 'rag', 'final'].includes(event.type)) recordTraceStep(trace, event)
+          else if (event.type === 'chunk') {
+            streamText += event.content || ''
+            if (streamText.trim()) updateLastReply(streamText, 'streaming')
+          } else if (event.type === 'done') {
+            packet = event
+            streamController.value = null
+          } else if (event.type === 'error') errorText = event.content || '回答未完成。'
+        }, {signal: controller.signal})
+      } finally {
+        streamController.value = null
+      }
       if (!packet && !errorText) errorText = '回复中断。'
     } else {
-      const response = await runHaloStudy(payload, user.userId)
+      const response = await runHaloStudy(payload)
       if (!response?.success) errorText = response?.message || '回答未完成。'
       else {
         packet = response.data
@@ -406,9 +434,10 @@ const ask = async (text, retry = false, consumeDraft = false) => {
     const sessionRefresh = answer ? syncAfterRun(savedId) : null
     await Promise.all([sessionRefresh, readTraceSteps(trace)])
     if (savedId !== sessionId && currentSessionId.value === savedId) tracesBySession.delete(sessionId)
-  } catch {
-    if (trace) trace.status = 'failed'
-    updateLastReply('这次未能完成回答，可以使用原问题重试。', 'failed')
+  } catch (error) {
+    const stopped = error.name === 'AbortError'
+    if (trace) trace.status = stopped ? 'stopped' : 'failed'
+    updateLastReply(stopped ? '已停止回复，可以使用原问题重试。' : '这次未能完成回答，可以使用原问题重试。', 'failed')
   } finally {
     isRunning.value = false
   }
@@ -427,9 +456,11 @@ const loadCapabilities = async () => {
 onMounted(async () => {
   const preferredId = typeof route.query.sessionId === 'string' ? route.query.sessionId : ''
   loadCapabilities()
-  await loadHistory(preferredId)
+  await loadHistory(preferredId, {selectLatest: !subjectContext.value})
   await revealLatestTurn()
 })
+
+onBeforeUnmount(stopReply)
 </script>
 
 <style scoped>
@@ -672,12 +703,6 @@ onMounted(async () => {
 
 .partner-check input {
   accent-color: var(--color-accent);
-}
-
-.partner-setting-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
 }
 
 .partner-setting-field {

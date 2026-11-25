@@ -1,14 +1,20 @@
 <template>
   <div class="study-answer">
-    <p v-if="message.state === 'pending'" class="study-answer__state" role="status">{{ body || '正在准备学习建议…' }}</p>
+    <p v-if="message.state === 'pending'" class="study-answer__state" role="status">{{
+        body || '正在准备学习建议…'
+      }}</p>
     <div v-else-if="message.state === 'failed' || !hasContent" class="study-answer__state">
-      <p v-if="message.state === 'failed'" class="study-answer__error" role="alert">{{ body || '未能生成学习建议，请重试。' }}</p>
+      <p v-if="message.state === 'failed'" class="study-answer__error" role="alert">{{
+          body || '未能生成学习建议，请重试。'
+        }}</p>
       <p v-else role="status">这次没有返回可展示的建议。可以换一个具体的问题，或调整回答设置后再试。</p>
-      <button v-if="allowRetry" class="ai-workbench__button" type="button" :disabled="busy" @click="$emit('retry')">重试这条问题</button>
+      <button v-if="allowRetry" class="ai-workbench__button" type="button" :disabled="busy" @click="$emit('retry')">
+        重试这条问题
+      </button>
     </div>
 
     <template v-else>
-      <div v-if="reply" class="study-answer__prose ai-markdown" v-html="renderAiMarkdown(reply)"></div>
+      <div v-if="reply" class="study-answer__prose ai-markdown" v-html="replyHtml"></div>
       <template v-if="report">
         <div v-if="report.summary || report.level" class="study-diagnosis">
           <div>
@@ -37,8 +43,12 @@
                 <strong>{{ question.title }}</strong>
                 <p v-if="question.reason">{{ question.reason }}</p>
               </div>
-              <AgentReportLink class="ai-workbench__button study-question__link" :path="question.path" :aria-label="`去练习：${question.title}`">
-                去练习 <el-icon aria-hidden="true"><ArrowRight /></el-icon>
+              <AgentReportLink class="ai-workbench__button study-question__link" :path="question.path"
+                               :aria-label="`去练习：${question.title}`">
+                去练习
+                <el-icon aria-hidden="true">
+                  <ArrowRight/>
+                </el-icon>
               </AgentReportLink>
             </li>
           </ul>
@@ -89,29 +99,29 @@
 
       <p v-if="message.state === 'streaming'" class="study-answer__state" role="status">仍在生成…</p>
       <AIMessageActions
-        v-if="!busy && index > 0"
-        :content="body"
-        :session-id="sessionId"
-        :message-index="index"
-        :share-path="`/ai/halo-study-agent?sessionId=${encodeURIComponent(sessionId)}`"
-        @regenerate="$emit('regenerate', index)"
+          v-if="!busy && index > 0"
+          :content="report?.version === 2 ? reply : body"
+          :session-id="sessionId"
+          :message-index="index"
+          :share-path="`/ai/halo-study-agent?sessionId=${encodeURIComponent(sessionId)}`"
+          @regenerate="$emit('regenerate', index)"
       />
     </template>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { ArrowRight } from '@element-plus/icons-vue'
-import { renderAiMarkdown } from '@/utils/aiMarkdown'
-import { messageBody, readStudyReport } from '../agentPresentation'
+import {computed} from 'vue'
+import {ArrowRight} from '@element-plus/icons-vue'
+import {renderAiMarkdown} from '@/utils/aiMarkdown'
+import {messageBody, readStudyReport} from '../agentPresentation'
 import AgentReportLink from './AgentReportLink.vue'
 import AIMessageActions from './AIMessageActions.vue'
 
 const props = defineProps({
-  message: { type: Object, required: true },
-  sessionId: { type: String, required: true },
-  index: { type: Number, required: true },
+  message: {type: Object, required: true},
+  sessionId: {type: String, required: true},
+  index: {type: Number, required: true},
   busy: Boolean,
   allowRetry: Boolean
 })
@@ -119,11 +129,17 @@ const props = defineProps({
 defineEmits(['regenerate', 'retry'])
 
 const body = computed(() => messageBody(props.message))
-const report = computed(() => readStudyReport(body.value))
+const report = computed(() => {
+  if (props.message.state === 'streaming') return null
+  return readStudyReport(props.message.structuredResult ?? body.value)
+})
 const reply = computed(() => report.value ? report.value.reply : body.value)
+const replyHtml = computed(() => renderAiMarkdown(reply.value, {
+  textOnly: report.value?.version === 2 || props.message.state === 'streaming'
+}))
 const hasContent = computed(() => {
   if (!report.value) return Boolean(body.value.trim())
-  const { reply, summary, evidence, questions, plan, actions, knowledge } = report.value
+  const {reply, summary, evidence, questions, plan, actions, knowledge} = report.value
   return Boolean(reply || summary || evidence.length || questions.length || plan.length || actions.length || knowledge.length)
 })
 </script>

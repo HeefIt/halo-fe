@@ -1,7 +1,7 @@
 <template>
   <div class="ai-zone app-shell app-shell--internal">
     <main class="ai-zone__main role-chat-main">
-      <AIToolHeader />
+      <AIToolHeader/>
 
       <section class="ai-workbench role-workbench" aria-label="角色对话设置">
         <aside class="role-library" aria-labelledby="role-library-title">
@@ -13,11 +13,11 @@
           <fieldset v-if="templates.length" class="role-list" aria-label="可用角色" :disabled="isCreating">
             <label v-for="template in templates" :key="template.id" class="role-choice">
               <input
-                type="radio"
-                name="role-template"
-                :value="String(template.id)"
-                :checked="String(template.id) === selectedTemplateId"
-                @change="selectTemplate(template)"
+                  type="radio"
+                  name="role-template"
+                  :value="String(template.id)"
+                  :checked="String(template.id) === selectedTemplateId"
+                  @change="selectTemplate(template)"
               >
               <span class="role-choice__face">
                 <span class="role-avatar" aria-hidden="true">{{ roleMonogram(template) }}</span>
@@ -25,7 +25,7 @@
                   <strong>{{ template.roleName }}</strong>
                   <span v-if="template.roleCategory">{{ categoryName(template.roleCategory) }}</span>
                 </span>
-                <el-icon class="role-choice__check" aria-hidden="true"><Check /></el-icon>
+                <el-icon class="role-choice__check" aria-hidden="true"><Check/></el-icon>
               </span>
             </label>
           </fieldset>
@@ -38,11 +38,14 @@
           <p v-else class="role-library__status">暂时没有可用角色。</p>
         </aside>
 
-        <form v-if="selectedTemplate" class="role-form" aria-labelledby="role-title" @submit.prevent="handleCreateSession">
+        <form v-if="selectedTemplate" class="role-form" aria-labelledby="role-title"
+              @submit.prevent="handleCreateSession">
           <div class="role-form__scroll">
             <div class="role-form__column">
               <header class="role-identity">
-                <span class="role-avatar role-avatar--large" aria-hidden="true">{{ roleMonogram(selectedTemplate) }}</span>
+                <span class="role-avatar role-avatar--large" aria-hidden="true">{{
+                    roleMonogram(selectedTemplate)
+                  }}</span>
                 <div>
                   <h2 id="role-title">{{ selectedTemplate.roleName }}</h2>
                   <p v-if="selectedTemplate.roleDesc">{{ selectedTemplate.roleDesc }}</p>
@@ -58,55 +61,54 @@
                 <legend>对话设定</legend>
                 <div class="role-fields">
                   <div
-                    v-for="field in schemaFields"
-                    :key="field.key"
-                    class="role-field"
-                    :class="{ 'role-field--wide': field.type === 'textarea' }"
+                      v-for="field in schemaFields"
+                      :key="field.key"
+                      class="role-field"
+                      :class="{ 'role-field--wide': field.type === 'textarea' }"
                   >
                     <label :for="`role-field-${field.key}`">
                       {{ field.label || field.key }}
                       <span v-if="field.required" class="role-field__required" aria-hidden="true">*</span>
                     </label>
-                    <select
-                      v-if="field.type === 'select'"
-                      :id="`role-field-${field.key}`"
-                      v-model="formValues[field.key]"
-                      class="ai-workbench__control"
-                      :required="Boolean(field.required)"
+                    <HaloSelect
+                        v-if="field.type === 'select'"
+                        :id="`role-field-${field.key}`"
+                        v-model="formValues[field.key]"
+                        :disabled="isCreating"
+                        :aria-label="field.required ? `${field.label || field.key}（必填）` : field.label || field.key"
                     >
-                      <option value="">请选择</option>
-                      <option v-for="option in normalizeOptions(field.options)" :key="option.value" :value="option.value">
-                        {{ option.label }}
-                      </option>
-                    </select>
+                      <el-option value="" label="请选择"/>
+                      <el-option v-for="option in normalizeOptions(field.options)" :key="option.value"
+                                 :value="option.value" :label="option.label"/>
+                    </HaloSelect>
                     <textarea
-                      v-else-if="field.type === 'textarea'"
-                      :id="`role-field-${field.key}`"
-                      v-model="formValues[field.key]"
-                      class="ai-workbench__control"
-                      :placeholder="field.placeholder"
-                      :required="Boolean(field.required)"
-                      rows="2"
+                        v-else-if="field.type === 'textarea'"
+                        :id="`role-field-${field.key}`"
+                        v-model="formValues[field.key]"
+                        class="ai-workbench__control"
+                        :placeholder="field.placeholder"
+                        :required="Boolean(field.required)"
+                        rows="2"
                     ></textarea>
                     <input
-                      v-else
-                      :id="`role-field-${field.key}`"
-                      v-model="formValues[field.key]"
-                      class="ai-workbench__control"
-                      :type="field.type === 'number' ? 'number' : 'text'"
-                      :placeholder="field.placeholder"
-                      :required="Boolean(field.required)"
+                        v-else
+                        :id="`role-field-${field.key}`"
+                        v-model="formValues[field.key]"
+                        class="ai-workbench__control"
+                        :type="field.type === 'number' ? 'number' : 'text'"
+                        :placeholder="field.placeholder"
+                        :required="Boolean(field.required)"
                     >
                   </div>
 
                   <div class="role-field role-field--wide">
                     <label for="role-custom-prompt">补充要求 <span>可选</span></label>
                     <textarea
-                      id="role-custom-prompt"
-                      v-model="customPrompt"
-                      class="ai-workbench__control"
-                      rows="2"
-                      placeholder="例如：多问项目难点，回答后再点评。"
+                        id="role-custom-prompt"
+                        v-model="customPrompt"
+                        class="ai-workbench__control"
+                        rows="2"
+                        placeholder="例如：多问项目难点，回答后再点评。"
                     ></textarea>
                   </div>
                 </div>
@@ -117,17 +119,22 @@
           <footer class="role-form__footer">
             <div class="role-form__column role-form__actions">
               <p v-if="createError" class="role-form__error" role="alert">{{ createError }}</p>
-              <button class="ai-workbench__button" type="button" :disabled="isCreating" @click="resetForm">恢复默认</button>
+              <button class="ai-workbench__button" type="button" :disabled="isCreating" @click="resetForm">恢复默认
+              </button>
               <button class="ai-workbench__button ai-workbench__button--primary" type="submit" :disabled="isCreating">
                 {{ isCreating ? '正在创建…' : '进入角色对话' }}
-                <el-icon aria-hidden="true"><ArrowRight /></el-icon>
+                <el-icon aria-hidden="true">
+                  <ArrowRight/>
+                </el-icon>
               </button>
             </div>
           </footer>
         </form>
 
         <div v-else class="role-form__empty">
-          <el-icon aria-hidden="true"><ChatLineRound /></el-icon>
+          <el-icon aria-hidden="true">
+            <ChatLineRound/>
+          </el-icon>
           <h2>设置角色对话</h2>
           <p>选定角色后，这里会显示开场白和可填写的设定。</p>
         </div>
@@ -137,11 +144,12 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { ArrowRight, ChatLineRound, Check } from '@element-plus/icons-vue'
-import { useRouter } from 'vue-router'
-import { useUserStore } from '@/stores/modules/user'
-import { createRoleSession, getRoleTemplateList } from '@/api/modules/ai/role'
+import HaloSelect from '@/components/HaloSelect.vue'
+import {computed, onMounted, ref} from 'vue'
+import {ArrowRight, ChatLineRound, Check} from '@element-plus/icons-vue'
+import {useRouter} from 'vue-router'
+import {useUserStore} from '@/stores/modules/user'
+import {createRoleSession, getRoleTemplateList} from '@/api/modules/ai/role'
 import AIToolHeader from './components/AIToolHeader.vue'
 
 const router = useRouter()
@@ -189,8 +197,8 @@ const normalizeOptions = (options) => {
   if (!Array.isArray(options)) return []
 
   return options.filter(option => option != null).map(option => {
-    if (typeof option !== 'object') return { label: String(option), value: String(option) }
-    return { label: option.label ?? option.value ?? '', value: option.value ?? option.label ?? '' }
+    if (typeof option !== 'object') return {label: String(option), value: String(option)}
+    return {label: option.label ?? option.value ?? '', value: option.value ?? option.label ?? ''}
   })
 }
 
@@ -226,6 +234,7 @@ const handleCreateSession = async () => {
   const missing = schemaFields.value.find(field => field.required && !variables[field.key])
   if (missing) {
     createError.value = `请填写${missing.label || missing.key}。`
+    document.getElementById(`role-field-${missing.key}`)?.focus()
     return
   }
 
@@ -243,7 +252,7 @@ const handleCreateSession = async () => {
     }
 
     if (router.currentRoute.value.name === 'RoleChat') {
-      await router.push({ path: '/ai/chatbot', query: { sessionId: response.data.sessionId } })
+      await router.push({path: '/ai/chatbot', query: {sessionId: response.data.sessionId}})
     }
   } catch (error) {
     createError.value = error.message || '暂时无法创建角色对话，请重试。'

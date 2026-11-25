@@ -2,53 +2,53 @@
   <header class="header">
     <div class="header-inner">
       <a class="logo" @click="goHome">
-        <img class="logo-mark" :src="brandMark" alt="halo coding do" />
+        <img class="logo-mark" :src="brandMark" alt="halo coding do"/>
         <span class="logo-meta">
           <span class="logo-text">halo coding do</span>
           <span class="logo-caption">tasteful dev community</span>
         </span>
       </a>
-      
+
       <nav class="nav">
-        <button 
-          class="nav-item" 
-          :class="{ active: isActive('/home') }"
-          @click="navigateTo('/home')"
+        <button
+            class="nav-item"
+            :class="{ active: isActive('/home') }"
+            @click="navigateTo('/home')"
         >
           首页
         </button>
-        <button 
-          class="nav-item" 
-          :class="{ active: isActive('/home/questions') }"
-          @click="navigateTo('/home/questions')"
+        <button
+            class="nav-item"
+            :class="{ active: isActive('/home/questions') }"
+            @click="navigateTo('/home/questions')"
         >
           题库
         </button>
-        <button 
-          class="nav-item" 
-          :class="{ active: isActive('/community') }"
-          @click="navigateTo('/community')"
+        <button
+            class="nav-item"
+            :class="{ active: isActive('/community') }"
+            @click="navigateTo('/community')"
         >
           圈子社区
         </button>
-        <button 
-          class="nav-item" 
-          :class="{ active: isActive('/ranking') }"
-          @click="navigateTo('/ranking')"
+        <button
+            class="nav-item"
+            :class="{ active: isActive('/ranking') }"
+            @click="navigateTo('/ranking')"
         >
           排行榜
         </button>
-        <button 
-          class="nav-item" 
-          :class="{ active: isActive('/practice-history') }"
-          @click="navigateTo('/practice-history')"
+        <button
+            class="nav-item"
+            :class="{ active: isActive('/practice-history') }"
+            @click="navigateTo('/practice-history')"
         >
           练习记录
         </button>
-        <button 
-          class="nav-item nav-item-blog" 
-          :class="{ active: isActive('/blog') }"
-          @click="navigateTo('/blog')"
+        <button
+            class="nav-item nav-item-blog"
+            :class="{ active: isActive('/blog') }"
+            @click="navigateTo('/blog')"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/>
@@ -58,18 +58,19 @@
           </svg>
           博客
         </button>
-        <button 
-          class="nav-item nav-item-ai" 
-          :class="{ active: isActive('/ai/') }"
-          @click="navigateTo('/ai/chatbot')"
+        <button
+            class="nav-item nav-item-ai"
+            :class="{ active: isActive('/ai/') }"
+            @click="navigateTo('/ai/chatbot')"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7.5 13a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"/>
+            <path
+                d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7.5 13a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"/>
           </svg>
           AI-Zone
         </button>
       </nav>
-      
+
       <div class="header-actions">
         <button class="notice-trigger" type="button" @click="handleOpenNotice">
           <span v-if="hasActiveNotice" class="notice-dot"></span>
@@ -80,38 +81,40 @@
           <span class="notice-label">公告</span>
         </button>
 
-        <button 
-          v-if="isAdmin" 
-          class="btn-admin"
-          @click="navigateTo('/admin')"
+        <button
+            v-if="isAdmin"
+            class="btn-admin"
+            @click="navigateTo('/admin')"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="3"/>
-            <path d="M12 1v6m0 6v6m11-7h-6m-6 0H1m15.5-6.5l-4.24 4.24m-2.52 2.52L5.5 18.5m13 0l-4.24-4.24m-2.52-2.52L5.5 5.5"/>
+            <path
+                d="M12 1v6m0 6v6m11-7h-6m-6 0H1m15.5-6.5l-4.24 4.24m-2.52 2.52L5.5 18.5m13 0l-4.24-4.24m-2.52-2.52L5.5 5.5"/>
           </svg>
           管理后台
         </button>
-        
+
         <div class="user-menu">
-          <button class="user-trigger" @click="showUserMenu = !showUserMenu">
+          <button ref="userTrigger" class="user-trigger" :aria-expanded="showUserMenu"
+                  @click="showUserMenu = !showUserMenu">
             <div class="user-avatar">
-              <img v-if="userStore.userAvatar" :src="userStore.userAvatar" alt="avatar" class="avatar-img" />
+              <img v-if="userStore.userAvatar" :src="userStore.userAvatar" alt="avatar" class="avatar-img"/>
               <span v-else>{{ userStore.userName?.charAt(0) || 'U' }}</span>
             </div>
             <span class="user-name">{{ userStore.userName || '用户' }}</span>
-            <svg 
-              width="16" 
-              height="16" 
-              viewBox="0 0 24 24" 
-              fill="none" 
-              stroke="currentColor" 
-              stroke-width="2"
-              :class="{ rotated: showUserMenu }"
+            <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                :class="{ rotated: showUserMenu }"
             >
               <path d="M6 9l6 6 6-6"/>
             </svg>
           </button>
-          
+
           <Transition name="dropdown">
             <div v-if="showUserMenu" class="user-dropdown">
               <button class="dropdown-item" @click="handleProfile">
@@ -142,23 +145,23 @@
         </div>
       </div>
     </div>
-    
+
     <div v-if="showUserMenu" class="dropdown-backdrop" @click="showUserMenu = false"></div>
 
     <NoticeDialog
-      v-model="showNoticeDialog"
-      :notice="currentNotice"
-      mode="view"
+        v-model="showNoticeDialog"
+        :notice="currentNotice"
+        mode="view"
     />
   </header>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { useUserStore } from '@/stores/modules/user'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { getCurrentNotice } from '@/api/modules/notice'
+import {inject, ref, computed, onMounted, onUnmounted} from 'vue'
+import {useRouter, useRoute} from 'vue-router'
+import {useUserStore} from '@/stores/modules/user'
+import {ElMessage} from 'element-plus'
+import {getCurrentNotice} from '@/api/modules/notice'
 import brandMark from '@/assets/brand/hcd-mark.svg'
 import NoticeDialog from '@/components/notice/NoticeDialog.vue'
 
@@ -166,6 +169,8 @@ const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 
+const confirmAction = inject('haloConfirm')
+const userTrigger = ref(null)
 const showUserMenu = ref(false)
 const showNoticeDialog = ref(false)
 const currentNotice = ref(null)
@@ -232,16 +237,17 @@ const handleOpenNotice = async () => {
   showNoticeDialog.value = true
 }
 
-const logout = () => {
+const logout = async () => {
   showUserMenu.value = false
-  ElMessageBox.confirm('确定要退出登录吗？', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    userStore.logout()
-    router.push('/')
-  }).catch(() => {})
+  userTrigger.value?.focus()
+  const confirmed = await confirmAction({
+    title: '退出登录？',
+    message: '退出后将返回首页。',
+    action: '退出登录'
+  })
+  if (!confirmed) return
+  await userStore.logout()
+  await router.replace('/')
 }
 
 const handleClickOutside = (e) => {

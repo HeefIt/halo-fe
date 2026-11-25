@@ -1,7 +1,7 @@
 <template>
   <div class="ai-zone app-shell app-shell--internal">
     <main class="ai-zone__main">
-      <AIToolHeader />
+      <AIToolHeader/>
 
       <div class="ai-workbench service-workbench">
         <aside class="service-guide" :class="{ 'is-expanded': isGuideOpen }" aria-label="站内帮助目录">
@@ -10,36 +10,47 @@
             <p>选一个问题，或直接打开对应页面。</p>
           </div>
           <button
-            class="service-guide__toggle"
-            type="button"
-            :aria-expanded="isGuideOpen"
-            aria-controls="service-topics"
-            @click="isGuideOpen = !isGuideOpen"
+              class="service-guide__toggle"
+              type="button"
+              :aria-expanded="isGuideOpen"
+              aria-controls="service-topics"
+              @click="isGuideOpen = !isGuideOpen"
           >
-            <el-icon aria-hidden="true"><Collection /></el-icon>
+            <el-icon aria-hidden="true">
+              <Collection/>
+            </el-icon>
             浏览常见问题
-            <el-icon class="service-chevron" aria-hidden="true"><ArrowDown /></el-icon>
+            <el-icon class="service-chevron" aria-hidden="true">
+              <ArrowDown/>
+            </el-icon>
           </button>
 
           <div id="service-topics" class="service-guide__body">
             <section v-for="topic in helpTopics" :key="topic.id" class="service-topic">
               <h3>
                 <button
-                  class="service-topic__toggle"
-                  type="button"
-                  :aria-expanded="activeTopic === topic.id"
-                  :aria-controls="`service-topic-${topic.id}`"
-                  @click="toggleTopic(topic.id)"
+                    class="service-topic__toggle"
+                    type="button"
+                    :aria-expanded="activeTopic === topic.id"
+                    :aria-controls="`service-topic-${topic.id}`"
+                    @click="toggleTopic(topic.id)"
                 >
-                  <el-icon aria-hidden="true"><component :is="topic.icon" /></el-icon>
+                  <el-icon aria-hidden="true">
+                    <component :is="topic.icon"/>
+                  </el-icon>
                   {{ topic.title }}
-                  <el-icon class="service-chevron" aria-hidden="true"><ArrowDown /></el-icon>
+                  <el-icon class="service-chevron" aria-hidden="true">
+                    <ArrowDown/>
+                  </el-icon>
                 </button>
               </h3>
               <div v-show="activeTopic === topic.id" :id="`service-topic-${topic.id}`" class="service-topic__body">
                 <ul class="service-questions">
                   <li v-for="question in topic.questions" :key="question">
-                    <button type="button" :disabled="store.isReplying" @click="usePrompt(question)">{{ question }}</button>
+                    <button type="button" :disabled="store.isReplying" @click="usePrompt(question)">{{
+                        question
+                      }}
+                    </button>
                   </li>
                 </ul>
                 <div v-if="topic.links?.length" class="service-shortcuts" :aria-label="`${topic.title}快捷入口`">
@@ -58,10 +69,10 @@
               <p>问功能在哪里、怎么用，或查自己的学习记录。</p>
             </div>
             <button
-              class="ai-workbench__button service-reset"
-              type="button"
-              :disabled="store.isReplying || store.messages.length <= 1"
-              @click="clearChat"
+                class="ai-workbench__button service-reset"
+                type="button"
+                :disabled="store.isReplying || store.messages.length <= 1"
+                @click="clearChat"
             >
               重置咨询
             </button>
@@ -70,7 +81,9 @@
           <div ref="chatHistoryRef" class="service-thread" tabindex="0" role="region" aria-label="咨询记录">
             <div class="service-column">
               <div v-if="store.messages.length <= 1" class="service-welcome">
-                <el-icon aria-hidden="true"><Service /></el-icon>
+                <el-icon aria-hidden="true">
+                  <Service/>
+                </el-icon>
                 <div>
                   <h2>需要帮忙找什么？</h2>
                   <p>可以从常见问题里选一个问法，也可以直接说你想完成什么。</p>
@@ -78,32 +91,35 @@
               </div>
 
               <article
-                v-for="(message, index) in store.messages.slice(1)"
-                :key="`${message.role}-${index}`"
-                class="service-entry"
-                :class="{ 'service-entry--user': message.role === 'user' }"
+                  v-for="(message, index) in store.messages.slice(1)"
+                  :key="`${message.role}-${index}`"
+                  class="service-entry"
+                  :class="{ 'service-entry--user': message.role === 'user' }"
               >
                 <header class="service-entry__byline">
                   <strong>{{ message.role === 'user' ? '你' : 'Halo 客服' }}</strong>
                   <span>{{ formatTime(message.timestamp) }}</span>
                 </header>
                 <div
-                  class="service-entry__text ai-markdown"
-                  v-html="renderAiMarkdown(message.content)"
-                  @click="followInternalLink"
+                    class="service-entry__text ai-markdown"
+                    v-html="renderAiMarkdown(message.content)"
+                    @click="followInternalLink"
                 ></div>
                 <AIMessageActions
-                  v-if="message.role === 'assistant' && !store.isReplying"
-                  :content="message.content || ''"
-                  :message-index="index + 1"
-                  @regenerate="handleRegenerate"
+                    v-if="message.role === 'assistant' && !store.isReplying"
+                    :content="message.content || ''"
+                    :message-index="index + 1"
+                    @regenerate="handleRegenerate"
                 />
               </article>
 
-              <p v-if="store.isReplying && store.messages.at(-1)?.role === 'user'" class="service-reply-status" role="status">客服正在回复…</p>
+              <p v-if="store.isReplying && store.messages.at(-1)?.role === 'user'" class="service-reply-status"
+                 role="status">客服正在回复…</p>
               <div v-if="replyError" class="service-reply-error">
                 <p role="alert">{{ replyError }}</p>
-                <button class="ai-workbench__button" type="button" :disabled="store.isReplying" @click="retryLastQuestion">重试这条问题</button>
+                <button class="ai-workbench__button" type="button" :disabled="store.isReplying"
+                        @click="retryLastQuestion">重试这条问题
+                </button>
               </div>
             </div>
           </div>
@@ -111,21 +127,22 @@
           <div class="service-composer">
             <form class="service-column" @submit.prevent="sendMessage">
               <textarea
-                ref="inputRef"
-                v-model="inputMessage"
-                class="ai-workbench__control"
-                rows="2"
-                :disabled="store.isReplying"
-                aria-label="输入你的咨询问题"
-                placeholder="例如：在哪里查看之前的刷题记录？"
-                @keydown="handleInputKeydown"
+                  ref="inputRef"
+                  v-model="inputMessage"
+                  class="ai-workbench__control"
+                  rows="2"
+                  :disabled="store.isReplying"
+                  aria-label="输入你的咨询问题"
+                  placeholder="例如：在哪里查看之前的刷题记录？"
+                  @keydown="handleInputKeydown"
               ></textarea>
               <div class="service-composer__tools">
                 <label>
                   <input v-model="streamingEnabled" type="checkbox" :disabled="store.isReplying">
                   流式回复
                 </label>
-                <button class="ai-workbench__button ai-workbench__button--primary" type="submit" :disabled="!inputMessage.trim() || store.isReplying">
+                <button class="ai-workbench__button ai-workbench__button--primary" type="submit"
+                        :disabled="!inputMessage.trim() || store.isReplying">
                   发送咨询
                 </button>
               </div>
@@ -138,16 +155,16 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { ArrowDown, Collection, Compass, DataAnalysis, Reading, Service, Sunny } from '@element-plus/icons-vue'
-import { ElMessageBox } from 'element-plus'
-import { RouterLink, useRouter } from 'vue-router'
-import { useCustomerServiceStore } from '@/stores/modules/customerService'
-import { customerServiceChat, customerServiceChatStream } from '@/api/modules/ai/chat'
-import { renderAiMarkdown } from '@/utils/aiMarkdown'
+import {inject, computed, nextTick, onMounted, ref, watch} from 'vue'
+import {ArrowDown, Collection, Compass, DataAnalysis, Reading, Service, Sunny} from '@element-plus/icons-vue'
+import {RouterLink, useRouter} from 'vue-router'
+import {useCustomerServiceStore} from '@/stores/modules/customerService'
+import {customerServiceChat, customerServiceChatStream} from '@/api/modules/ai/chat'
+import {renderAiMarkdown} from '@/utils/aiMarkdown'
 import AIToolHeader from './components/AIToolHeader.vue'
 import AIMessageActions from './components/AIMessageActions.vue'
 
+const confirmAction = inject('haloConfirm')
 const store = useCustomerServiceStore()
 const router = useRouter()
 
@@ -160,9 +177,9 @@ const helpTopics = [
       '如果我想看排行榜和社区，入口分别在哪？'
     ],
     links: [
-      { label: '个人资料', to: '/profile' },
-      { label: '社区', to: '/community' },
-      { label: '排行榜', to: '/ranking' }
+      {label: '个人资料', to: '/profile'},
+      {label: '社区', to: '/community'},
+      {label: '排行榜', to: '/ranking'}
     ]
   },
   {
@@ -173,8 +190,8 @@ const helpTopics = [
       '我的个人主页现在会展示哪些内容？'
     ],
     links: [
-      { label: '练习记录', to: '/practice-history' },
-      { label: '排行榜', to: '/ranking' }
+      {label: '练习记录', to: '/practice-history'},
+      {label: '排行榜', to: '/ranking'}
     ]
   },
   {
@@ -184,7 +201,7 @@ const helpTopics = [
       '帮我找一下前端相关的博客文章',
       '博客里最近更新了什么内容？'
     ],
-    links: [{ label: '博客列表', to: '/blog/list' }]
+    links: [{label: '博客列表', to: '/blog/list'}]
   },
   {
     id: 'live', title: '实时信息', icon: Sunny,
@@ -253,7 +270,7 @@ const handleInputKeydown = (event) => {
 const sendMessage = () => {
   const question = inputMessage.value.trim()
   if (!question || store.isReplying) return
-  store.appendMessage({ role: 'user', content: question })
+  store.appendMessage({role: 'user', content: question})
   inputMessage.value = ''
   scrollToBottom(true)
   requestReply(question)
@@ -284,7 +301,7 @@ const requestReply = async (question) => {
       if (response.success === false || typeof reply !== 'string' || !reply.trim()) {
         throw new Error(response.message || '客服没有返回内容。')
       }
-      store.appendMessage({ role: 'assistant', content: reply })
+      store.appendMessage({role: 'assistant', content: reply})
     }
   } catch (error) {
     if (store.isActiveReply(version)) {
@@ -313,15 +330,13 @@ const retryLastQuestion = () => {
 
 const clearChat = async () => {
   if (store.isReplying) return
-  try {
-    await ElMessageBox.confirm('重置后，本次咨询的消息将被清空。', '重置咨询', {
-      confirmButtonText: '重置咨询',
-      cancelButtonText: '取消',
-      type: 'warning'
-    })
-  } catch {
-    return
-  }
+  const confirmed = await confirmAction({
+    title: '重置本次咨询？',
+    message: '本次咨询的消息将被清空。',
+    action: '重置咨询',
+    danger: true
+  })
+  if (!confirmed) return
   if (store.isReplying) return
   store.resetConversation()
   replyError.value = ''
@@ -330,14 +345,16 @@ const clearChat = async () => {
 
 const formatTime = (timestamp) => {
   if (!timestamp) return ''
-  return new Date(timestamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+  return new Date(timestamp).toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'})
 }
 
 const scrollToBottom = (force = false) => {
   const thread = chatHistoryRef.value
   if (!thread) return
   if (!force && thread.scrollHeight - thread.clientHeight - thread.scrollTop > 64) return
-  nextTick(() => { thread.scrollTop = thread.scrollHeight })
+  nextTick(() => {
+    thread.scrollTop = thread.scrollHeight
+  })
 }
 
 watch([() => store.messages.length, () => store.messages.at(-1)?.content], () => scrollToBottom())

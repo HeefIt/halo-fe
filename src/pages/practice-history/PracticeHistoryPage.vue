@@ -1,1207 +1,575 @@
 <template>
-  <div
-    class="practice-history-page app-shell app-shell--internal"
-    :class="{ 'is-dark': themeStore.isDark }"
-  >
-    <Header />
+  <div class="app-shell app-shell--internal learning-page">
+    <AppHeader/>
+    <main class="learning-workspace">
+      <header class="learning-heading">
+        <h1>练习记录</h1>
+        <button class="learning-control" type="button" :disabled="exporting" @click="exportHistory">
+          {{ exporting ? '导出中…' : '导出记录' }}
+        </button>
+      </header>
 
-    <main class="main-content">
-      <div class="container">
-        <section class="page-hero">
-          <div class="hero-copy">
-            <span class="hero-kicker">PRACTICE ARCHIVE</span>
-            <h1 class="hero-title">练习记录</h1>
+      <section class="learning-panel archive-summary" aria-labelledby="archive-summary-title">
+        <header class="learning-panel-head archive-summary-head">
+          <h2 id="archive-summary-title">累计概览</h2>
+          <span v-if="stats?.lastPracticeTime" class="learning-muted learning-number">
+            最近练习 {{ formatPracticeDate(stats.lastPracticeTime) }}
+          </span>
+        </header>
+        <dl v-if="stats" class="learning-summary learning-number">
+          <div>
+            <dt>总练习次数</dt>
+            <dd>{{ stats.totalPracticeCount ?? 0 }} 次</dd>
           </div>
-
-          <button class="export-btn" :disabled="exporting" @click="exportHistory">
-            {{ exporting ? '导出中...' : '导出记录' }}
-          </button>
-        </section>
-
-        <section class="stats-strip">
-          <article class="stat-unit stat-unit-strong">
-            <span class="stat-label">平均正确率</span>
-            <strong class="stat-value">{{ Math.round(stats.averageAccuracy) }}%</strong>
-            <span class="stat-meta">累计 {{ stats.totalPracticeCount }} 次练习后的平均表现</span>
-          </article>
-          <article class="stat-unit">
-            <span class="stat-label">总练习次数</span>
-            <strong class="stat-value">{{ stats.totalPracticeCount }}</strong>
-          </article>
-          <article class="stat-unit">
-            <span class="stat-label">总答题数</span>
-            <strong class="stat-value">{{ stats.totalSubjectCount }}</strong>
-          </article>
-          <article class="stat-unit">
-            <span class="stat-label">累计用时</span>
-            <strong class="stat-value">{{ formatTotalTime(stats.totalTime) }}</strong>
-          </article>
-          <article class="stat-unit">
-            <span class="stat-label">最近练习</span>
-            <strong class="stat-value stat-value-sm">{{ formatDate(stats.lastPracticeTime) }}</strong>
-          </article>
-        </section>
-
-        <section class="toolbar">
-          <div class="toolbar-group">
-            <span class="toolbar-label">练习时间</span>
-            <div class="date-range">
-              <input v-model="filterForm.startDate" type="date" class="toolbar-input" />
-              <span class="toolbar-separator">至</span>
-              <input v-model="filterForm.endDate" type="date" class="toolbar-input" />
-            </div>
+          <div>
+            <dt>总答题数</dt>
+            <dd>{{ stats.totalSubjectCount ?? 0 }} 题</dd>
           </div>
-
-          <div class="toolbar-group">
-            <span class="toolbar-label">题目类型</span>
-            <div class="type-select" @click="showTypeDropdown = !showTypeDropdown">
-              <span>{{ getSubjectTypeLabel(filterForm.subjectType) || '全部类型' }}</span>
-              <span class="type-arrow">▾</span>
-
-              <div class="type-dropdown" v-if="showTypeDropdown">
-                <button class="dropdown-item" @click.stop="selectType('')">全部类型</button>
-                <button class="dropdown-item" @click.stop="selectType(1)">单选题</button>
-                <button class="dropdown-item" @click.stop="selectType(2)">多选题</button>
-                <button class="dropdown-item" @click.stop="selectType(3)">判断题</button>
-                <button class="dropdown-item" @click.stop="selectType(4)">简答题</button>
-              </div>
-            </div>
+          <div>
+            <dt>平均正确率</dt>
+            <dd>{{ getAccuracyPercent(stats.averageAccuracy) }}%</dd>
           </div>
-
-          <div class="toolbar-group">
-            <span class="toolbar-label">练习状态</span>
-            <select v-model="filterForm.status" class="toolbar-input">
-              <option value="">全部状态</option>
-              <option :value="0">进行中</option>
-              <option :value="1">已完成</option>
-            </select>
+          <div>
+            <dt>累计用时</dt>
+            <dd>{{ formatPracticeTime(stats.totalTime) }}</dd>
           </div>
+        </dl>
+        <div v-else class="learning-list-state" role="status">
+          <p>{{ summaryError ? '累计概览加载失败' : '正在加载累计概览…' }}</p>
+          <button v-if="summaryError" type="button" class="learning-control" @click="fetchSummary">重试</button>
+        </div>
+      </section>
 
-          <div class="toolbar-actions">
-            <button class="toolbar-btn toolbar-btn-primary" @click="fetchPracticeHistory">筛选</button>
-            <button class="toolbar-btn" @click="resetFilters">重置</button>
+      <section class="learning-panel" aria-label="练习记录列表" :aria-busy="loading">
+        <form class="archive-filters" aria-label="筛选练习记录" @submit.prevent="applyFilters">
+          <div class="archive-date-range" role="group" aria-label="练习时间">
+            <input v-model="filterForm.startDate" type="date" class="learning-date" aria-label="开始日期"/>
+            <span class="learning-muted" aria-hidden="true">至</span>
+            <input v-model="filterForm.endDate" type="date" class="learning-date" aria-label="结束日期"/>
           </div>
-        </section>
-
-        <section class="archive-panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">练习档案</h2>
-            </div>
-            <span class="panel-meta">共 {{ pagination.total }} 条</span>
-          </div>
-
-          <div class="record-stream" v-loading="loading" v-if="practiceHistory.length > 0">
-            <article
-              v-for="record in practiceHistory"
-              :key="record.id"
-              class="record-row"
-              @dblclick="viewPracticeDetail(record)"
+          <div class="archive-filter-selects">
+            <HaloSelect
+                v-model="filterForm.subjectType"
+                aria-label="题目类型"
+                class="learning-select archive-select"
+                popper-class="halo-select-popup learning-select-popup"
             >
-              <div class="record-main">
-                <div class="record-title-row">
-                  <strong class="record-id">#{{ record.id }}</strong>
-                  <span class="record-type" :class="`type-${record.subjectType}`">
-                    {{ getSubjectTypeLabel(record.subjectType) }}
-                  </span>
-                  <span class="record-status" :class="getStatusClass(record.status)">
-                    {{ getStatusLabel(record.status) }}
-                  </span>
-                </div>
-
-                <div class="record-date">{{ formatDate(record.practiceDate) }}</div>
-
-                <div v-if="record.categoryNameSnapshot || record.labelNameSnapshot" class="record-snapshot">
-                  <span v-if="record.categoryNameSnapshot" class="snapshot-chip">
-                    {{ record.categoryNameSnapshot }}
-                  </span>
-                  <span
-                    v-for="label in parseSnapshotLabels(record.labelNameSnapshot)"
-                    :key="`${record.id}-${label}`"
-                    class="snapshot-chip snapshot-chip-light"
-                  >
-                    {{ label }}
-                  </span>
-                </div>
-
-                <div class="record-stats">
-                  <span>{{ record.subjectCount }} 题</span>
-                  <span>已答 {{ record.answeredCount }}/{{ record.subjectCount }}</span>
-                  <span>答对 {{ record.correctCount }} 题</span>
-                  <span v-if="record.partialCount > 0">部分正确 {{ record.partialCount }} 题</span>
-                  <span v-if="record.pendingCount > 0">待判定 {{ record.pendingCount }} 题</span>
-                  <span>耗时 {{ formatTime(record.timeSpent) }}</span>
-                </div>
-              </div>
-
-              <div class="record-progress">
-                <span class="progress-label">正确率</span>
-                <div class="progress-track">
-                  <div
-                    class="progress-fill"
-                    :class="getAccuracyClass(record.accuracyRate)"
-                    :style="{ width: `${getAccuracyPercent(record)}%` }"
-                  ></div>
-                </div>
-                <strong class="progress-value">
-                  {{ getAccuracyPercent(record) }}%
-                </strong>
-              </div>
-
-              <div class="record-actions">
-                <button class="detail-btn" @click="viewPracticeDetail(record)">查看详情</button>
-              </div>
-            </article>
+              <el-option value="" label="全部题型"/>
+              <el-option v-for="type in [1, 2, 3, 4]" :key="type" :value="type" :label="getSubjectTypeLabel(type)"/>
+            </HaloSelect>
+            <HaloSelect
+                v-model="filterForm.status"
+                aria-label="练习状态"
+                class="learning-select archive-select"
+                popper-class="halo-select-popup learning-select-popup"
+            >
+              <el-option value="" label="全部状态"/>
+              <el-option :value="0" label="进行中"/>
+              <el-option :value="1" label="已完成"/>
+            </HaloSelect>
           </div>
-
-          <div class="empty-block" v-else-if="!loading">
-            当前还没有练习记录，完成第一组题目后，这里会开始累计你的练习档案。
+          <div class="learning-controls archive-filter-actions">
+            <button class="learning-control learning-control--primary" type="submit">筛选</button>
+            <button class="learning-control" type="button" @click="updateQuery({}, 1, pageSize)">重置</button>
           </div>
+        </form>
 
-          <div class="pagination" v-if="pagination.total > 0">
-            <div class="page-info">
-              {{ (pagination.pageNo - 1) * pagination.pageSize + 1 }} -
-              {{ Math.min(pagination.pageNo * pagination.pageSize, pagination.total) }} / {{ pagination.total }}
+        <div v-if="loading" class="learning-list-state" role="status">正在加载练习记录…</div>
+        <div v-else-if="listError" class="learning-list-state">
+          <p role="alert">{{ listError }}</p>
+          <button class="learning-control" type="button" @click="fetchPracticeHistory">重试</button>
+        </div>
+        <div v-else-if="records.length === 0" class="learning-list-state" role="status">
+          {{ hasFilters ? '没有符合当前筛选条件的练习记录' : '暂无练习记录' }}
+        </div>
+        <div v-else class="archive-table" role="table" aria-label="筛选结果">
+          <div class="archive-row archive-columns learning-table-head" role="row">
+            <div role="columnheader">练习时间</div>
+            <div role="columnheader">练习内容</div>
+            <div role="columnheader">作答进度</div>
+            <div role="columnheader">正确率</div>
+            <div role="columnheader">状态</div>
+            <div role="columnheader">操作</div>
+          </div>
+          <div v-for="record in records" :key="record.id" class="archive-row archive-record" role="row">
+            <div class="record-when" role="cell">
+              <div class="learning-number">{{ formatPracticeDate(record.practiceDate) }}</div>
+              <div class="record-reference learning-muted learning-number"
+                   :title="`编号 ${record.sessionNo || record.id}`">
+                编号 {{ record.sessionNo || record.id }}
+              </div>
             </div>
+            <div class="record-topic" role="cell">
+              <strong>{{ getSubjectTypeLabel(record.subjectType) }}
+                <template v-if="record.categoryNameSnapshot"> · {{ record.categoryNameSnapshot }}</template>
+              </strong>
+              <div v-if="record.labels.length" class="record-labels">
+                <span v-for="label in record.labels" :key="label" class="learning-tag">{{ label }}</span>
+              </div>
+            </div>
+            <div class="record-progress learning-number" role="cell">
+              <div>已答 {{ record.answeredCount ?? 0 }}/{{ record.subjectCount ?? 0 }}</div>
+              <div class="learning-muted">用时 {{ formatPracticeTime(record.totalTime) }}</div>
+            </div>
+            <div class="record-accuracy learning-number" role="cell">
+              <strong><span class="record-mobile-label">正确率 </span>{{
+                  getAccuracyPercent(record.accuracyRate)
+                }}%</strong>
+              <div v-if="record.pendingCount > 0" class="learning-muted">待判 {{ record.pendingCount }} 题</div>
+              <div v-if="record.partialCount > 0" class="learning-muted">部分正确 {{ record.partialCount }} 题</div>
+            </div>
+            <div class="record-status" role="cell">
+              <span class="learning-tag learning-tag--status"
+                    :class="Number(record.status) === 1 ? 'learning-tag--positive' : 'learning-tag--blue'">
+                {{ Number(record.status) === 1 ? '已完成' : '进行中' }}
+              </span>
+            </div>
+            <div class="record-action" role="cell">
+              <RouterLink class="learning-control record-link"
+                          :to="{ name: 'PracticeHistoryDetail', params: { id: record.id }, query: route.query }">
+                查看详情
+              </RouterLink>
+            </div>
+          </div>
+        </div>
 
-            <div class="page-controls">
-              <button
-                class="page-btn"
-                :disabled="pagination.pageNo === 1"
-                @click="changePage(pagination.pageNo - 1)"
-              >
+        <footer v-if="listReady && !listError" class="archive-footer">
+          <span class="learning-muted learning-number" :class="{ 'archive-count-loading': loading }" role="status">
+            筛选结果<template v-if="total > 0"> {{
+              (pageNo - 1) * pageSize + 1
+            }}–{{ (pageNo - 1) * pageSize + records.length }} 条 /</template> 共 {{ total }} 条
+          </span>
+          <div class="archive-pagination">
+            <HaloSelect
+                :model-value="pageSize"
+                aria-label="每页条数"
+                class="learning-select archive-size"
+                popper-class="halo-select-popup learning-select-popup"
+                @change="size => updateQuery(appliedFilters, 1, size)"
+            >
+              <el-option v-for="size in pageSizes" :key="size" :value="size" :label="`${size} 条/页`"/>
+            </HaloSelect>
+            <nav v-if="total > 0" class="learning-controls archive-page-links learning-number"
+                 aria-label="练习记录分页">
+              <button class="learning-control" type="button" :disabled="pageNo === 1" @click="changePage(pageNo - 1)">
                 上一页
               </button>
-
               <button
-                v-for="page in visiblePages"
-                :key="page"
-                class="page-num"
-                :class="{ active: page === pagination.pageNo }"
-                @click="changePage(page)"
-              >
-                {{ page }}
+                  v-for="page in visiblePages"
+                  :key="page"
+                  class="learning-control page-number"
+                  type="button"
+                  :aria-current="page === pageNo ? 'page' : undefined"
+                  :aria-label="`第 ${page} 页`"
+                  @click="changePage(page)"
+              >{{ page }}
               </button>
-
-              <button
-                class="page-btn"
-                :disabled="pagination.pageNo >= totalPages"
-                @click="changePage(pagination.pageNo + 1)"
-              >
-                下一页
+              <button class="learning-control" type="button" :disabled="pageNo >= totalPages"
+                      @click="changePage(pageNo + 1)">下一页
               </button>
-            </div>
-
-            <div class="page-size">
-              <select v-model="pagination.pageSize" class="page-size-select" @change="handleSizeChange">
-                <option :value="10">10 条/页</option>
-                <option :value="20">20 条/页</option>
-                <option :value="50">50 条/页</option>
-              </select>
-            </div>
+            </nav>
           </div>
-        </section>
-      </div>
+        </footer>
+      </section>
     </main>
-
-    <div class="modal-overlay" v-if="showDetailDialog" @click="showDetailDialog = false">
-      <div class="modal-panel" @click.stop>
-        <div class="modal-head">
-          <div>
-            <span class="modal-kicker">PRACTICE DETAIL</span>
-            <h3 class="modal-title">练习详情 #{{ selectedPractice?.id }}</h3>
-          </div>
-          <button class="modal-close" @click="showDetailDialog = false">关闭</button>
-        </div>
-
-        <div class="modal-body" v-if="selectedPractice">
-          <section class="modal-summary">
-            <article class="modal-summary-item">
-              <span class="summary-label">练习时间</span>
-              <strong class="summary-value">{{ formatDate(selectedPractice.practiceDate) }}</strong>
-            </article>
-            <article class="modal-summary-item">
-              <span class="summary-label">题目数量</span>
-              <strong class="summary-value">{{ selectedPractice.subjectCount }} 题</strong>
-            </article>
-            <article class="modal-summary-item">
-              <span class="summary-label">正确率</span>
-              <strong class="summary-value">
-                {{ Math.round((selectedPractice.correctCount / selectedPractice.subjectCount) * 100) }}%
-              </strong>
-            </article>
-            <article class="modal-summary-item">
-              <span class="summary-label">用时</span>
-              <strong class="summary-value">{{ formatTime(selectedPractice.timeSpent) }}</strong>
-            </article>
-          </section>
-
-          <section class="question-stream">
-            <article
-              v-for="(question, index) in selectedPractice.questions"
-              :key="question.id"
-              class="question-row"
-              :class="{ incorrect: !question.isCorrect }"
-            >
-              <div class="question-head">
-                <span class="question-index">Q{{ index + 1 }}</span>
-                <span class="question-state" :class="{ correct: question.isCorrect }">
-                  {{ question.isCorrect ? '正确' : '错误' }}
-                </span>
-              </div>
-
-              <h4 class="question-title">{{ question.title }}</h4>
-
-              <div class="question-answer">
-                <span class="answer-label">你的答案</span>
-                <strong class="answer-value" :class="{ wrong: !question.isCorrect }">
-                  {{ question.userAnswer }}
-                </strong>
-              </div>
-
-              <div class="question-answer" v-if="!question.isCorrect">
-                <span class="answer-label">正确答案</span>
-                <strong class="answer-value correct">{{ question.correctAnswer }}</strong>
-              </div>
-            </article>
-          </section>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { exportPracticeSessionHistory, getPracticeSessionPage, getPracticeSessionSummary } from '@/api/modules/question/practiceSession'
-import { useThemeStore } from '@/stores/modules/theme'
-import Header from '@/layouts/AppHeader.vue'
+import {computed, onMounted, reactive, ref, watch} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
+import {ElMessage} from 'element-plus'
+import {
+  exportPracticeSessionHistory,
+  getPracticeSessionPage,
+  getPracticeSessionSummary
+} from '@/api/modules/question/practiceSession'
+import HaloSelect from '@/components/HaloSelect.vue'
+import AppHeader from '@/layouts/AppHeader.vue'
+import {formatPracticeDate, formatPracticeTime, getAccuracyPercent, getSubjectTypeLabel} from './practiceDisplay'
+import '@/styles/learning-list.css'
 
 const router = useRouter()
+const route = useRoute()
+const pageSizes = [10, 20, 50]
+const filterForm = reactive({startDate: '', endDate: '', subjectType: '', status: ''})
+const stats = ref(null)
+const summaryError = ref(false)
+const records = ref([])
+const total = ref(0)
 const loading = ref(false)
+const listReady = ref(false)
+const listError = ref('')
 const exporting = ref(false)
-const themeStore = useThemeStore()
-const showTypeDropdown = ref(false)
-const showDetailDialog = ref(false)
-const selectedPractice = ref(null)
+let requestId = 0
 
-const filterForm = reactive({
-  startDate: '',
-  endDate: '',
-  subjectType: '',
-  status: ''
+const appliedFilters = computed(() => {
+  const {startDate, endDate, subjectType, status} = route.query
+  return {
+    startDate: dateFromQuery(startDate),
+    endDate: dateFromQuery(endDate),
+    subjectType: ['1', '2', '3', '4'].includes(subjectType) ? Number(subjectType) : '',
+    status: ['0', '1'].includes(status) ? Number(status) : ''
+  }
 })
-
-const stats = ref({
-  totalPracticeCount: 0,
-  totalSubjectCount: 0,
-  averageAccuracy: 0,
-  totalTime: 0,
-  lastPracticeTime: ''
+const pageNo = computed(() => {
+  const value = Number(route.query.page)
+  return Number.isSafeInteger(value) && value > 0 ? value : 1
 })
-
-const pagination = reactive({
-  pageNo: 1,
-  pageSize: 10,
-  total: 0
-})
-
-const practiceHistory = ref([])
-
-const totalPages = computed(() => {
-  return Math.ceil(pagination.total / pagination.pageSize) || 1
-})
-
+const pageSize = computed(() => pageSizes.find(size => String(size) === route.query.size) || pageSizes[0])
+const hasFilters = computed(() => Object.values(appliedFilters.value).some(value => value !== ''))
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 const visiblePages = computed(() => {
-  const pages = []
-  const start = Math.max(1, pagination.pageNo - 2)
-  const end = Math.min(totalPages.value, pagination.pageNo + 2)
-  for (let i = start; i <= end; i++) {
-    pages.push(i)
-  }
-  return pages
+  const start = Math.max(1, Math.min(pageNo.value - 2, totalPages.value - 4))
+  const length = Math.min(5, totalPages.value - start + 1)
+  return Array.from({length}, (_, index) => start + index)
 })
 
-const getSubjectTypeLabel = (type) => {
-  const typeMap = {
-    0: '混合题型',
-    1: '单选题',
-    2: '多选题',
-    3: '判断题',
-    4: '简答题'
+function dateFromQuery(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : ''
+}
+
+function queryFilters(filters) {
+  return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''))
+}
+
+function updateQuery(filters, page, size) {
+  const nextFilters = queryFilters(filters)
+  Object.assign(filterForm, {startDate: '', endDate: '', subjectType: '', status: ''}, nextFilters)
+  const query = {
+    ...nextFilters,
+    page: page > 1 ? page : undefined,
+    size: size !== pageSizes[0] ? size : undefined
   }
-  return typeMap[type] || ''
-}
-
-const selectType = (type) => {
-  filterForm.subjectType = type
-  showTypeDropdown.value = false
-}
-
-const getAccuracyClass = (accuracyRate) => {
-  const accuracy = Number(accuracyRate || 0)
-  if (accuracy >= 90) return 'high'
-  if (accuracy >= 70) return 'medium'
-  return 'low'
-}
-
-const getAccuracyPercent = (record) => {
-  return Math.max(0, Math.min(100, Math.round(Number(record?.accuracyRate || 0))))
-}
-
-const getStatusLabel = (status) => {
-  return Number(status) === 1 ? '已完成' : '进行中'
-}
-
-const getStatusClass = (status) => {
-  return Number(status) === 1 ? 'record-status-completed' : 'record-status-progress'
-}
-
-const parseSnapshotLabels = (labelText) => {
-  if (!labelText) {
-    return []
+  const location = {name: 'PracticeHistory', query}
+  if (router.resolve(location).fullPath === route.fullPath) {
+    return fetchPracticeHistory()
   }
-
-  return labelText
-    .split(/[、,，;；]/)
-    .map(item => item.trim())
-    .filter(Boolean)
+  return router.replace(location)
 }
 
-const formatDate = (dateString) => {
-  if (!dateString) return '暂无时间'
-  const date = new Date(dateString)
-  if (Number.isNaN(date.getTime())) return '暂无时间'
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-}
-
-const formatTime = (seconds) => {
-  const safeSeconds = Number(seconds || 0)
-  const mins = Math.floor(safeSeconds / 60)
-  const secs = safeSeconds % 60
-  return `${mins}分${secs}秒`
-}
-
-const formatTotalTime = (seconds) => {
-  const safeSeconds = Number(seconds || 0)
-  const hours = Math.floor(safeSeconds / 3600)
-  const mins = Math.floor((safeSeconds % 3600) / 60)
-  if (hours > 0) {
-    return `${hours}h${mins}m`
-  }
-  return `${mins}分钟`
-}
-
-const fetchSummary = async () => {
-  try {
-    const res = await getPracticeSessionSummary()
-    if (res.code !== 200) {
-      ElMessage.error(res.message || '获取练习统计失败')
-      return
-    }
-    stats.value = {
-      totalPracticeCount: res.data?.totalPracticeCount || 0,
-      totalSubjectCount: res.data?.totalSubjectCount || 0,
-      averageAccuracy: res.data?.averageAccuracy || 0,
-      totalTime: res.data?.totalTime || 0,
-      lastPracticeTime: res.data?.lastPracticeTime || ''
-    }
-  } catch (error) {
-    console.error('获取练习统计失败:', error)
-  }
-}
-
-const fetchPracticeHistory = async () => {
-  if (filterForm.startDate && filterForm.endDate && filterForm.startDate > filterForm.endDate) {
+function applyFilters() {
+  const {startDate, endDate} = filterForm
+  if (startDate && endDate && startDate > endDate) {
     ElMessage.warning('开始日期不能晚于结束日期')
     return
   }
+  updateQuery(filterForm, 1, pageSize.value)
+}
 
+function changePage(page) {
+  if (page !== pageNo.value) updateQuery(appliedFilters.value, page, pageSize.value)
+}
+
+async function fetchSummary() {
+  summaryError.value = false
+  try {
+    const response = await getPracticeSessionSummary()
+    if (response?.success === false || response?.code !== 200 || !response.data) throw new Error()
+    stats.value = response.data
+  } catch {
+    summaryError.value = true
+  }
+}
+
+async function fetchPracticeHistory() {
+  const id = ++requestId
   loading.value = true
+  listError.value = ''
   try {
-    const res = await getPracticeSessionPage({
-      pageNo: pagination.pageNo,
-      pageSize: pagination.pageSize,
-      startDate: filterForm.startDate || undefined,
-      endDate: filterForm.endDate || undefined,
-      subjectType: filterForm.subjectType === '' ? undefined : Number(filterForm.subjectType),
-      status: filterForm.status === '' ? undefined : Number(filterForm.status)
+    const response = await getPracticeSessionPage({
+      ...queryFilters(appliedFilters.value),
+      pageNo: pageNo.value,
+      pageSize: pageSize.value
     })
-
-    if (res.code !== 200) {
-      ElMessage.error(res.message || '获取练习记录失败')
-      practiceHistory.value = []
-      pagination.total = 0
+    if (id !== requestId) return
+    if (response?.success === false || response?.code !== 200) {
+      listError.value = response?.message || '练习记录加载失败，请重试'
       return
     }
-
-    const result = res.data?.result || []
-    practiceHistory.value = result.map((item) => ({
-      id: item.id,
-      sessionNo: item.sessionNo,
-      subjectType: Number(item.subjectType ?? 0),
-      practiceDate: item.completedTime || item.lastAnswerTime || item.startedTime,
-      subjectCount: Number(item.subjectCount ?? 0),
-      answeredCount: Number(item.answeredCount ?? 0),
-      correctCount: Number(item.correctCount ?? 0),
-      partialCount: Number(item.partialCount ?? 0),
-      pendingCount: Number(item.pendingCount ?? 0),
-      incorrectCount: Number(item.incorrectCount ?? 0),
-      timeSpent: Number(item.totalTime ?? 0),
-      accuracyRate: Number(item.accuracyRate ?? 0),
-      status: Number(item.status ?? 0),
-      categoryNameSnapshot: item.categoryNameSnapshot || '',
-      labelNameSnapshot: item.labelNameSnapshot || '',
-      totalScore: Number(item.totalScore ?? 0)
+    total.value = Number(response.data?.total) || 0
+    if (pageNo.value > totalPages.value) {
+      await updateQuery(appliedFilters.value, totalPages.value, pageSize.value)
+      return
+    }
+    records.value = (response.data?.result || []).map(record => ({
+      ...record,
+      practiceDate: record.completedTime || record.lastAnswerTime || record.startedTime,
+      labels: [...new Set((record.labelNameSnapshot || '').split(/[、,，;；]/).map(label => label.trim()).filter(Boolean))]
     }))
-    pagination.total = res.data?.total || 0
-  } catch (error) {
-    console.error('获取练习记录失败:', error)
-    practiceHistory.value = []
-    pagination.total = 0
-    ElMessage.error('获取练习记录失败')
+    listReady.value = true
+  } catch {
+    if (id === requestId) listError.value = '练习记录加载失败，请重试'
   } finally {
-    loading.value = false
+    if (id === requestId) loading.value = false
   }
 }
 
-const resetFilters = () => {
-  filterForm.startDate = ''
-  filterForm.endDate = ''
-  filterForm.subjectType = ''
-  filterForm.status = ''
-  pagination.pageNo = 1
-  fetchPracticeHistory()
-}
-
-const viewPracticeDetail = (record) => {
-  router.push(`/practice-history/${record.id}`)
-}
-
-const exportHistory = () => {
-  if (filterForm.startDate && filterForm.endDate && filterForm.startDate > filterForm.endDate) {
-    ElMessage.warning('开始日期不能晚于结束日期')
-    return
-  }
-
+async function exportHistory() {
   exporting.value = true
-  exportPracticeSessionHistory({
-    startDate: filterForm.startDate || undefined,
-    endDate: filterForm.endDate || undefined,
-    subjectType: filterForm.subjectType === '' ? undefined : Number(filterForm.subjectType),
-    status: filterForm.status === '' ? undefined : Number(filterForm.status)
-  }).then((response) => {
+  try {
+    const response = await exportPracticeSessionHistory(queryFilters(appliedFilters.value))
     const blob = response?.data
-    if (!(blob instanceof Blob) || blob.size === 0) {
-      ElMessage.error('导出失败，未获取到文件内容')
-      return
+    if (!(blob instanceof Blob) || blob.size === 0 || blob.type.includes('json') || blob.type.includes('text/html')) {
+      throw new Error('未获取到 Excel 文件')
     }
-
-    const downloadUrl = window.URL.createObjectURL(blob)
+    const downloadUrl = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = downloadUrl
     link.download = resolveExportFileName(response.headers?.['content-disposition'])
     document.body.appendChild(link)
     link.click()
-    document.body.removeChild(link)
-    window.URL.revokeObjectURL(downloadUrl)
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000)
     ElMessage.success('练习记录导出成功')
-  }).catch((error) => {
-    console.error('导出练习记录失败:', error)
-    ElMessage.error('导出练习记录失败')
-  }).finally(() => {
+  } catch {
+    ElMessage.error('练习记录导出失败')
+  } finally {
     exporting.value = false
-  })
+  }
 }
 
-const resolveExportFileName = (contentDisposition) => {
-  if (!contentDisposition) {
-    return `practice-history-${Date.now()}.xlsx`
+function resolveExportFileName(disposition = '') {
+  const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+  const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1]
+  try {
+    if (encoded || filename) return decodeURIComponent(encoded || filename)
+  } catch {
+    if (filename) return filename
   }
-
-  const utf8Match = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i)
-  if (utf8Match?.[1]) {
-    return decodeURIComponent(utf8Match[1])
-  }
-
-  const normalMatch = contentDisposition.match(/filename="?([^";]+)"?/i)
-  if (normalMatch?.[1]) {
-    return decodeURIComponent(normalMatch[1])
-  }
-
   return `practice-history-${Date.now()}.xlsx`
 }
 
-const changePage = (page) => {
-  if (page >= 1 && page <= totalPages.value) {
-    pagination.pageNo = page
-    fetchPracticeHistory()
-  }
-}
-
-const handleSizeChange = () => {
-  pagination.pageNo = 1
+watch(() => route.fullPath, () => {
+  if (route.name !== 'PracticeHistory') return
+  Object.assign(filterForm, appliedFilters.value)
   fetchPracticeHistory()
-}
-
-onMounted(() => {
-  fetchSummary()
-  fetchPracticeHistory()
-})
+}, {immediate: true})
+onMounted(fetchSummary)
 </script>
 
 <style scoped>
-.practice-history-page {
-  --history-bg: #f3f5f8;
-  --history-surface: #ffffff;
-  --history-surface-soft: #eef2f6;
-  --history-border: rgba(15, 23, 42, 0.1);
-  --history-line: rgba(15, 23, 42, 0.06);
-  --history-text: var(--color-text);
-  --history-text-soft: var(--color-text-secondary);
-  --history-text-faint: var(--color-text-muted);
-  --history-accent: #be123c;
-  --history-accent-soft: rgba(190, 18, 60, 0.08);
-  --history-accent-line: rgba(190, 18, 60, 0.16);
-  min-height: 100vh;
-  background: var(--history-bg);
+.archive-summary {
+  margin-bottom: 16px;
 }
 
-.practice-history-page.is-dark {
-  --history-bg: #09111c;
-  --history-surface: #0f172a;
-  --history-surface-soft: #111c31;
-  --history-border: rgba(148, 163, 184, 0.14);
-  --history-line: rgba(148, 163, 184, 0.1);
-  --history-text: var(--text-1);
-  --history-text-soft: var(--text-2);
-  --history-text-faint: var(--text-3);
-  --history-accent: #fb7185;
-  --history-accent-soft: rgba(251, 113, 133, 0.12);
-  --history-accent-line: rgba(251, 113, 133, 0.18);
+.archive-summary-head {
+  padding-block: 12px 0;
 }
 
-.main-content {
-  padding: 94px 20px 36px;
+.archive-summary .learning-summary > div {
+  padding-inline: var(--learning-gutter);
 }
 
-.container {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 0 20px;
-}
-
-.page-hero,
-.stats-strip,
-.toolbar,
-.archive-panel,
-.modal-panel {
-  border: 1px solid var(--history-border);
-  background: var(--history-surface);
-}
-
-.page-hero {
+.archive-filters, .archive-footer {
   display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  align-items: end;
-  padding: 22px 24px;
-}
-
-.hero-kicker,
-.stat-label,
-.toolbar-label,
-.summary-label,
-.modal-kicker {
-  color: var(--history-text-faint);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.hero-title {
-  margin: 6px 0 0;
-  color: var(--history-text);
-  font-size: clamp(30px, 4vw, 42px);
-  line-height: 0.96;
-  letter-spacing: -0.04em;
-}
-
-.hero-subtitle,
-.stat-meta,
-.panel-desc {
-  color: var(--history-text-soft);
-  font-size: 14px;
-  line-height: 1.7;
-}
-
-.hero-subtitle {
-  max-width: 640px;
-  margin: 10px 0 0;
-}
-
-.export-btn,
-.toolbar-btn,
-.detail-btn,
-.page-btn,
-.page-num,
-.modal-close,
-.dropdown-item {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--history-border);
-  background: var(--history-surface);
-  color: var(--history-text);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.export-btn:disabled,
-.toolbar-btn:disabled,
-.detail-btn:disabled,
-.page-btn:disabled,
-.page-num:disabled,
-.modal-close:disabled,
-.dropdown-item:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.toolbar-btn-primary {
-  border-color: var(--history-accent);
-  background: var(--history-accent);
-  color: #ffffff;
-}
-
-.practice-history-page.is-dark .toolbar-btn-primary {
-  color: #3b0715;
-}
-
-.stats-strip {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr));
-  margin-top: 14px;
-}
-
-.stat-unit {
-  display: grid;
-  gap: 8px;
-  padding: 16px 18px;
-  border-right: 1px solid var(--history-line);
-}
-
-.stat-unit:last-child {
-  border-right: none;
-}
-
-.stat-unit-strong {
-  background: var(--history-surface-soft);
-}
-
-.stat-value {
-  color: var(--history-text);
-  font-size: clamp(24px, 3vw, 34px);
-  line-height: 1.1;
-  letter-spacing: -0.04em;
-}
-
-.stat-value-sm {
-  font-size: clamp(18px, 2.2vw, 24px);
-  line-height: 1.4;
-  letter-spacing: -0.02em;
-}
-
-.toolbar {
-  display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 18px;
-  align-items: end;
-  margin-top: 14px;
-  padding: 12px 16px;
-}
-
-.toolbar-group {
-  display: grid;
-  gap: 8px;
-}
-
-.date-range {
-  display: flex;
-  align-items: center;
   gap: 10px;
+  padding: 14px var(--learning-gutter);
 }
 
-.toolbar-input,
-.page-size-select {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--history-border);
-  background: var(--history-surface-soft);
-  color: var(--history-text);
-  font-size: 13px;
-  outline: none;
-}
-
-.toolbar-separator,
-.page-info {
-  color: var(--history-text-soft);
-  font-size: 13px;
-}
-
-.type-select {
-  position: relative;
-  min-width: 150px;
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--history-border);
-  background: var(--history-surface-soft);
-  color: var(--history-text);
+.archive-date-range, .archive-filter-selects, .archive-pagination {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.type-dropdown {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  width: 100%;
-  display: grid;
-  background: var(--history-surface);
-  border: 1px solid var(--history-border);
-  z-index: 10;
-}
-
-.dropdown-item {
-  width: 100%;
-  border: none;
-  border-bottom: 1px solid var(--history-line);
-  text-align: left;
-}
-
-.dropdown-item:last-child {
-  border-bottom: none;
-}
-
-.toolbar-actions {
-  display: flex;
   gap: 8px;
-  margin-left: auto;
+  min-width: 0;
 }
 
-.archive-panel {
-  margin-top: 16px;
-  padding: 16px;
-}
-
-.panel-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: start;
-}
-
-.panel-title,
-.modal-title {
-  margin: 0;
-  color: var(--history-text);
-  font-size: 18px;
-}
-
-.panel-desc {
-  margin: 6px 0 0;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.panel-meta {
-  color: var(--history-text-faint);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.record-stream {
-  display: grid;
-  gap: 0;
-  margin-top: 14px;
-}
-
-.record-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 180px 110px;
-  gap: 18px;
-  align-items: center;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--history-line);
-}
-
-.record-row:last-child {
-  border-bottom: none;
-}
-
-.record-main,
-.record-progress {
-  display: grid;
-  gap: 8px;
-}
-
-.record-title-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.record-id {
-  color: var(--history-text);
-  font-size: 18px;
-}
-
-.record-type {
-  display: inline-flex;
-  align-items: center;
-  min-height: 22px;
+.learning-date {
+  width: 144px;
+  min-width: 0;
+  min-height: var(--learning-control-height);
   padding: 0 8px;
-  border: 1px solid var(--history-border);
-  font-size: 12px;
-  font-weight: 700;
+  border: 1px solid var(--border-normal);
+  border-radius: var(--learning-control-radius);
+  background: var(--color-bg-elevated);
+  color: var(--learning-ink);
+  font: inherit;
 }
 
-.record-type.type-1 {
-  color: #2563eb;
-  background: rgba(37, 99, 235, 0.08);
-  border-color: rgba(37, 99, 235, 0.16);
+.archive-select {
+  width: 116px;
 }
 
-.record-type.type-2 {
-  color: #7c3aed;
-  background: rgba(124, 58, 237, 0.08);
-  border-color: rgba(124, 58, 237, 0.16);
+.archive-size {
+  width: 104px;
 }
 
-.record-type.type-3 {
-  color: #15803d;
-  background: rgba(34, 197, 94, 0.08);
-  border-color: rgba(34, 197, 94, 0.16);
+.archive-filter-actions {
+  margin-inline-start: auto;
 }
 
-.record-type.type-4 {
-  color: var(--history-accent);
-  background: var(--history-accent-soft);
-  border-color: var(--history-accent-line);
-}
-
-.record-date,
-.record-stats,
-.progress-label {
-  color: var(--history-text-soft);
-  font-size: 13px;
-}
-
-.record-snapshot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.snapshot-chip,
-.record-status {
-  display: inline-flex;
+.archive-row {
+  display: grid;
+  grid-template-columns: minmax(134px, 1.1fr) minmax(130px, 2.4fr) minmax(96px, 0.9fr) minmax(96px, 0.9fr) 68px 88px;
   align-items: center;
-  min-height: 24px;
-  padding: 0 10px;
-  border: 1px solid var(--history-border);
-  font-size: 12px;
-  font-weight: 700;
+  gap: 12px;
+  padding: 12px var(--learning-gutter);
+  border-top: 1px solid var(--learning-line);
 }
 
-.snapshot-chip {
-  color: var(--history-text);
-  background: var(--history-surface-soft);
+.archive-columns {
+  padding-block: 9px;
+  font-weight: 550;
 }
 
-.snapshot-chip-light {
-  color: var(--history-text-soft);
+.archive-columns > :nth-child(n+3), .record-accuracy, .record-progress, .record-status, .record-action {
+  text-align: right;
 }
 
-.record-status-progress {
-  color: #2563eb;
-  border-color: rgba(37, 99, 235, 0.16);
-  background: rgba(37, 99, 235, 0.08);
+.archive-row > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.record-status-completed {
-  color: #15803d;
-  border-color: rgba(34, 197, 94, 0.16);
-  background: rgba(34, 197, 94, 0.08);
-}
-
-.record-stats {
+.record-labels {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 4px;
+  margin-top: 4px;
 }
 
-.progress-track {
-  width: 100%;
-  height: 8px;
+.record-reference {
+  font-size: 12px;
   overflow: hidden;
-  background: var(--history-surface-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.progress-fill {
-  height: 100%;
+.record-mobile-label {
+  display: none;
 }
 
-.progress-fill.high {
-  background: #15803d;
+.record-link {
+  color: var(--color-accent);
+  padding-inline: 9px;
 }
 
-.progress-fill.medium {
-  background: #d97706;
-}
-
-.progress-fill.low {
-  background: #b91c1c;
-}
-
-.progress-value {
-  color: var(--history-text);
-  font-size: 18px;
-}
-
-.record-actions {
-  display: flex;
-  justify-content: end;
-}
-
-.detail-btn {
-  border-color: var(--history-accent-line);
-  background: var(--history-accent-soft);
-  color: var(--history-accent);
-}
-
-.empty-block {
-  margin-top: 16px;
-  color: var(--history-text-soft);
-  font-size: 14px;
-}
-
-.pagination {
-  display: flex;
+.archive-footer {
   justify-content: space-between;
-  gap: 16px;
-  align-items: center;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--history-line);
+  border-top: 1px solid var(--learning-line);
 }
 
-.page-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+.archive-count-loading {
+  visibility: hidden;
 }
 
-.page-num.active {
-  border-color: var(--history-accent-line);
-  background: var(--history-accent-soft);
-  color: var(--history-accent);
+.archive-page-links {
+  gap: 4px;
 }
 
-.page-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.page-number {
+  min-width: 34px;
+  padding-inline: 7px;
 }
 
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(15, 23, 42, 0.56);
-  z-index: 1000;
-}
-
-.practice-history-page.is-dark .modal-overlay {
-  background: rgba(2, 6, 23, 0.72);
-}
-
-.modal-panel {
-  width: min(960px, 100%);
-  max-height: 90vh;
-  overflow: auto;
-}
-
-.modal-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: start;
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--history-line);
-}
-
-.modal-body {
-  padding: 20px;
-}
-
-.modal-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.modal-summary-item {
-  display: grid;
-  gap: 6px;
-  padding: 14px;
-  background: var(--history-surface-soft);
-  border: 1px solid var(--history-line);
-}
-
-.question-stream {
-  display: grid;
-  gap: 12px;
-  margin-top: 18px;
-}
-
-.question-row {
-  display: grid;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--history-border);
-  background: var(--history-surface);
-}
-
-.question-row.incorrect {
-  border-left: 3px solid #b91c1c;
-}
-
-.question-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: center;
-}
-
-.question-index,
-.answer-label {
-  color: var(--history-text-faint);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-.question-state {
-  display: inline-flex;
-  align-items: center;
-  min-height: 22px;
-  padding: 0 8px;
-  border: 1px solid rgba(239, 68, 68, 0.16);
-  background: rgba(239, 68, 68, 0.08);
-  color: #b91c1c;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.question-state.correct {
-  border-color: rgba(34, 197, 94, 0.16);
-  background: rgba(34, 197, 94, 0.08);
-  color: #15803d;
-}
-
-.practice-history-page.is-dark .question-state {
-  color: #fca5a5;
-}
-
-.practice-history-page.is-dark .question-state.correct {
-  color: #86efac;
-}
-
-.question-title,
-.answer-value {
-  color: var(--history-text);
-}
-
-.question-title {
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.6;
-}
-
-.question-answer {
-  display: grid;
-  gap: 6px;
-}
-
-.answer-value.wrong {
-  color: #b91c1c;
-}
-
-.answer-value.correct {
-  color: #15803d;
-}
-
-.practice-history-page.is-dark .answer-value.wrong {
-  color: #fca5a5;
-}
-
-.practice-history-page.is-dark .answer-value.correct {
-  color: #86efac;
-}
-
-@media (max-width: 1080px) {
-  .main-content {
-    padding: 94px 16px 28px;
+@media (max-width: 900px) {
+  .archive-row {
+    grid-template-columns: 120px minmax(100px, 1fr) 82px 82px 64px 78px;
+    gap: 8px;
   }
 
-  .container {
-    padding: 0 16px;
-  }
-
-  .stats-strip,
-  .record-row,
-  .modal-summary {
-    grid-template-columns: 1fr;
-  }
-
-  .stat-unit {
-    border-right: none;
-    border-bottom: 1px solid var(--history-line);
-  }
-
-  .stat-unit:last-child {
-    border-bottom: none;
+  .record-when {
+    font-size: 13px;
   }
 }
 
-@media (max-width: 768px) {
-  .page-hero,
-  .toolbar,
-  .pagination {
-    flex-direction: column;
-    align-items: start;
-  }
-
-  .toolbar-actions {
-    margin-left: 0;
-  }
-
-  .record-actions {
-    justify-content: start;
-  }
-
-  .date-range {
+@media (max-width: 680px) {
+  .archive-pagination {
     flex-wrap: wrap;
+  }
+
+  .archive-page-links .page-number:not([aria-current='page']) {
+    display: none;
+  }
+
+  .archive-columns {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+    padding: 0;
+    border: 0;
+  }
+
+  .archive-table {
+    display: grid;
+    gap: 8px;
+    padding: 0 var(--learning-gutter) 12px;
+  }
+
+  .archive-record {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas: 'when when status' 'topic topic topic' 'progress accuracy action';
+    gap: 8px;
+    padding: 10px;
+    background: var(--learning-inset);
+    border: 1px solid var(--learning-line);
+    border-radius: var(--learning-inset-radius);
+  }
+
+  .record-when {
+    grid-area: when;
+  }
+
+  .record-topic {
+    grid-area: topic;
+  }
+
+  .record-progress {
+    grid-area: progress;
+    text-align: left;
+  }
+
+  .record-accuracy {
+    grid-area: accuracy;
+  }
+
+  .record-status {
+    grid-area: status;
+  }
+
+  .record-action {
+    grid-area: action;
+  }
+
+  .record-mobile-label {
+    display: inline;
+    font-weight: 400;
+  }
+
+  .record-labels .learning-tag {
+    background: var(--learning-panel);
+  }
+}
+
+@media (max-width: 420px) {
+  .archive-date-range {
+    width: 100%;
+  }
+
+  .learning-date {
+    flex: 1 1 0;
+    width: 0;
+  }
+
+  .archive-filter-selects {
+    flex: 1 1 auto;
+  }
+
+  .archive-select {
+    width: 100%;
+  }
+
+  .archive-filter-actions {
+    gap: 5px;
+  }
+
+  .archive-filter-actions .learning-control {
+    padding-inline: 9px;
   }
 }
 </style>

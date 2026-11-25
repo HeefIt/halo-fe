@@ -1,6 +1,6 @@
 <template>
   <div class="community-detail-page app-shell app-shell--internal" :class="{ 'is-dark': themeStore.isDark }">
-    <Header />
+    <Header/>
 
     <main class="detail-main">
       <div class="back-row">
@@ -12,8 +12,9 @@
 
       <article v-if="momentDetail" class="moment-shell" aria-label="动态正文">
         <div class="moment-head">
-          <button type="button" class="author-link" :aria-label="getAuthorProfileLabel(momentDetail.author)" @click="goToUser(momentDetail.author?.userId)">
-            <img v-if="momentDetail.author?.avatar" :src="momentDetail.author.avatar" alt="" class="avatar-image" />
+          <button type="button" class="author-link" :aria-label="getAuthorProfileLabel(momentDetail.author)"
+                  @click="goToUser(momentDetail.author?.userId)">
+            <img v-if="momentDetail.author?.avatar" :src="momentDetail.author.avatar" alt="" class="avatar-image"/>
             <span v-else class="avatar-fallback">{{ getAuthorInitial(momentDetail.author) }}</span>
           </button>
 
@@ -25,12 +26,14 @@
               <span class="circle-badge">
                 <span class="circle-badge__visual" :class="{ 'is-image': isCircleImage(momentDetail.circleIcon) }">
                   <img
-                    v-if="isCircleImage(momentDetail.circleIcon)"
-                    :src="momentDetail.circleIcon"
-                    :alt="momentDetail.circleName || '圈子'"
-                    class="circle-badge__image"
+                      v-if="isCircleImage(momentDetail.circleIcon)"
+                      :src="momentDetail.circleIcon"
+                      :alt="momentDetail.circleName || '圈子'"
+                      class="circle-badge__image"
                   />
-                  <span v-else class="circle-badge__emoji">{{ getCircleVisualText(momentDetail.circleIcon, momentDetail.circleName) }}</span>
+                  <span v-else class="circle-badge__emoji">{{
+                      getCircleVisualText(momentDetail.circleIcon, momentDetail.circleName)
+                    }}</span>
                 </span>
                 <span class="circle-badge__label">{{ momentDetail.circleName || '默认圈子' }}</span>
               </span>
@@ -42,10 +45,10 @@
           </div>
 
           <button
-            v-if="momentDetail.ownedByCurrentUser"
-            type="button"
-            class="ghost-btn"
-            @click="handleDeleteMoment"
+              v-if="momentDetail.ownedByCurrentUser"
+              type="button"
+              class="ghost-btn"
+              @click="handleDeleteMoment"
           >
             删除动态
           </button>
@@ -53,16 +56,17 @@
 
         <div class="moment-body">
           <p class="moment-content">{{ momentDetail.content || '分享了一张图片' }}</p>
-          <div v-if="momentDetail.pictures?.length" class="moment-grid" :class="`count-${Math.min(momentDetail.pictures.length, 4)}`">
+          <div v-if="momentDetail.pictures?.length" class="moment-grid"
+               :class="`count-${Math.min(momentDetail.pictures.length, 4)}`">
             <button
-              v-for="(picture, index) in momentDetail.pictures"
-              :key="`${momentDetail.id}-${index}`"
-              type="button"
-              class="picture-trigger"
-              :aria-label="`查看第 ${index + 1} 张动态图片`"
-              @click="openImagePreview(momentDetail.pictures, index)"
+                v-for="(picture, index) in momentDetail.pictures"
+                :key="`${momentDetail.id}-${index}`"
+                type="button"
+                class="picture-trigger"
+                :aria-label="`查看第 ${index + 1} 张动态图片`"
+                @click="openImagePreview(momentDetail.pictures, index)"
             >
-              <img :src="picture" alt="" class="moment-grid__image" />
+              <img :src="picture" alt="" class="moment-grid__image"/>
             </button>
           </div>
         </div>
@@ -76,39 +80,43 @@
 
         <form class="comment-composer" @submit.prevent="submitComment">
           <div v-if="replyTarget" id="comment-reply-target" class="composer-reply">
-            <span>回复 <strong>{{ replyTarget.author?.nickName || replyTarget.author?.userName || '用户' }}</strong></span>
+            <span>回复 <strong>{{
+                replyTarget.author?.nickName || replyTarget.author?.userName || '用户'
+              }}</strong></span>
             <button type="button" class="text-action" :disabled="composerBusy" @click="cancelReply">取消回复</button>
           </div>
 
           <textarea
-            id="comment-input"
-            ref="commentInputRef"
-            v-model="commentForm.content"
-            class="composer-input"
-            rows="3"
-            maxlength="1000"
-            aria-label="评论内容"
-            :aria-describedby="replyTarget ? 'comment-reply-target' : undefined"
-            :readonly="submittingComment"
-            placeholder="写下你的评论…"
+              id="comment-input"
+              ref="commentInputRef"
+              v-model="commentForm.content"
+              class="composer-input"
+              rows="3"
+              maxlength="1000"
+              aria-label="评论内容"
+              :aria-describedby="replyTarget ? 'comment-reply-target' : undefined"
+              :readonly="submittingComment"
+              placeholder="写下你的评论…"
           ></textarea>
 
           <div v-if="commentForm.pictures.length" class="upload-grid">
             <div v-for="(picture, index) in commentForm.pictures" :key="`${picture}-${index}`" class="upload-card">
-              <img :src="picture" alt="已添加的评论图片" />
+              <img :src="picture" alt="已添加的评论图片"/>
               <button
-                type="button"
-                class="upload-remove"
-                :aria-label="`移除第 ${index + 1} 张图片`"
-                :disabled="composerBusy"
-                @click="removeCommentPicture(index)"
-              >×</button>
+                  type="button"
+                  class="upload-remove"
+                  :aria-label="`移除第 ${index + 1} 张图片`"
+                  :disabled="composerBusy"
+                  @click="removeCommentPicture(index)"
+              >×
+              </button>
             </div>
           </div>
 
           <div class="composer-foot">
             <div class="composer-actions">
-              <button type="button" class="secondary-btn" :disabled="composerBusy || commentForm.pictures.length >= 6" @click="pickCommentImages">
+              <button type="button" class="secondary-btn" :disabled="composerBusy || commentForm.pictures.length >= 6"
+                      @click="pickCommentImages">
                 {{ uploadingImage ? '上传中…' : '添加图片' }}
               </button>
               <span class="composer-count">{{ commentForm.content.length }}/1000</span>
@@ -122,9 +130,13 @@
         <div v-if="commentList.length" class="comment-stream">
           <article v-for="comment in commentList" :key="comment.id" class="comment-card">
             <div class="comment-head">
-              <button type="button" class="author-link" :aria-label="getAuthorProfileLabel(comment.author)" @click="goToUser(comment.author?.userId)">
-                <img v-if="comment.author?.avatar" :src="comment.author.avatar" alt="" class="avatar-image avatar-image--small" />
-                <span v-else class="avatar-fallback avatar-fallback--small">{{ getAuthorInitial(comment.author) }}</span>
+              <button type="button" class="author-link" :aria-label="getAuthorProfileLabel(comment.author)"
+                      @click="goToUser(comment.author?.userId)">
+                <img v-if="comment.author?.avatar" :src="comment.author.avatar" alt=""
+                     class="avatar-image avatar-image--small"/>
+                <span v-else class="avatar-fallback avatar-fallback--small">{{
+                    getAuthorInitial(comment.author)
+                  }}</span>
               </button>
 
               <div class="comment-main">
@@ -137,30 +149,31 @@
                 <p v-if="comment.content" class="comment-content">{{ comment.content }}</p>
                 <div v-if="comment.pictures?.length" class="comment-grid">
                   <button
-                    v-for="(picture, pictureIndex) in comment.pictures"
-                    :key="`${comment.id}-${pictureIndex}`"
-                    type="button"
-                    class="picture-trigger"
-                    :aria-label="`查看第 ${pictureIndex + 1} 张评论图片`"
-                    @click="openImagePreview(comment.pictures, pictureIndex)"
+                      v-for="(picture, pictureIndex) in comment.pictures"
+                      :key="`${comment.id}-${pictureIndex}`"
+                      type="button"
+                      class="picture-trigger"
+                      :aria-label="`查看第 ${pictureIndex + 1} 张评论图片`"
+                      @click="openImagePreview(comment.pictures, pictureIndex)"
                   >
-                    <img :src="picture" alt="" class="comment-grid__image" loading="lazy" />
+                    <img :src="picture" alt="" class="comment-grid__image" loading="lazy"/>
                   </button>
                 </div>
                 <div class="comment-actions">
                   <button
-                    type="button"
-                    class="text-action"
-                    :class="{ 'is-selected': replyTarget?.id === comment.id }"
-                    :disabled="composerBusy"
-                    aria-controls="comment-input"
-                    @click="setReplyTarget(comment)"
-                  >回复</button>
+                      type="button"
+                      class="text-action"
+                      :class="{ 'is-selected': replyTarget?.id === comment.id }"
+                      :disabled="composerBusy"
+                      aria-controls="comment-input"
+                      @click="setReplyTarget(comment)"
+                  >回复
+                  </button>
                   <button
-                    v-if="comment.ownedByCurrentUser"
-                    type="button"
-                    class="text-action text-action--danger"
-                    @click="handleDeleteComment(comment)"
+                      v-if="comment.ownedByCurrentUser"
+                      type="button"
+                      class="text-action text-action--danger"
+                      @click="handleDeleteComment(comment)"
                   >
                     删除
                   </button>
@@ -170,8 +183,10 @@
 
             <div v-if="comment.replies?.length" class="reply-stream">
               <article v-for="reply in comment.replies" :key="reply.id" class="reply-card">
-                <button type="button" class="author-link" :aria-label="getAuthorProfileLabel(reply.author)" @click="goToUser(reply.author?.userId)">
-                  <img v-if="reply.author?.avatar" :src="reply.author.avatar" alt="" class="avatar-image avatar-image--tiny" />
+                <button type="button" class="author-link" :aria-label="getAuthorProfileLabel(reply.author)"
+                        @click="goToUser(reply.author?.userId)">
+                  <img v-if="reply.author?.avatar" :src="reply.author.avatar" alt=""
+                       class="avatar-image avatar-image--tiny"/>
                   <span v-else class="avatar-fallback avatar-fallback--tiny">{{ getAuthorInitial(reply.author) }}</span>
                 </button>
 
@@ -188,30 +203,31 @@
                   <p v-if="reply.content" class="comment-content">{{ reply.content }}</p>
                   <div v-if="reply.pictures?.length" class="comment-grid">
                     <button
-                      v-for="(picture, pictureIndex) in reply.pictures"
-                      :key="`${reply.id}-${pictureIndex}`"
-                      type="button"
-                      class="picture-trigger"
-                      :aria-label="`查看第 ${pictureIndex + 1} 张回复图片`"
-                      @click="openImagePreview(reply.pictures, pictureIndex)"
+                        v-for="(picture, pictureIndex) in reply.pictures"
+                        :key="`${reply.id}-${pictureIndex}`"
+                        type="button"
+                        class="picture-trigger"
+                        :aria-label="`查看第 ${pictureIndex + 1} 张回复图片`"
+                        @click="openImagePreview(reply.pictures, pictureIndex)"
                     >
-                      <img :src="picture" alt="" class="comment-grid__image" loading="lazy" />
+                      <img :src="picture" alt="" class="comment-grid__image" loading="lazy"/>
                     </button>
                   </div>
                   <div class="comment-actions">
                     <button
-                      type="button"
-                      class="text-action"
-                      :class="{ 'is-selected': replyTarget?.id === reply.id }"
-                      :disabled="composerBusy"
-                      aria-controls="comment-input"
-                      @click="setReplyTarget(reply, comment)"
-                    >回复</button>
+                        type="button"
+                        class="text-action"
+                        :class="{ 'is-selected': replyTarget?.id === reply.id }"
+                        :disabled="composerBusy"
+                        aria-controls="comment-input"
+                        @click="setReplyTarget(reply, comment)"
+                    >回复
+                    </button>
                     <button
-                      v-if="reply.ownedByCurrentUser"
-                      type="button"
-                      class="text-action text-action--danger"
-                      @click="handleDeleteComment(reply)"
+                        v-if="reply.ownedByCurrentUser"
+                        type="button"
+                        class="text-action text-action--danger"
+                        @click="handleDeleteComment(reply)"
                     >
                       删除
                     </button>
@@ -233,25 +249,26 @@
     </main>
 
     <el-image-viewer
-      v-if="imagePreview"
-      :url-list="imagePreview.pictures"
-      :initial-index="imagePreview.index"
-      teleported
-      hide-on-click-modal
-      @close="imagePreview = null"
+        v-if="imagePreview"
+        :url-list="imagePreview.pictures"
+        :initial-index="imagePreview.index"
+        teleported
+        hide-on-click-modal
+        @close="imagePreview = null"
     />
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {inject, computed, nextTick, reactive, ref, watch} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
+import {ElMessage} from 'element-plus'
 import Header from '@/layouts/AppHeader.vue'
-import { useThemeStore } from '@/stores/modules/theme'
-import { shareApi } from '@/api/modules/share'
-import { fileApi } from '@/api/modules/file'
+import {useThemeStore} from '@/stores/modules/theme'
+import {shareApi} from '@/api/modules/share'
+import {fileApi} from '@/api/modules/file'
 
+const confirmAction = inject('haloConfirm')
 const route = useRoute()
 const router = useRouter()
 const themeStore = useThemeStore()
@@ -398,8 +415,8 @@ const focusCommentInput = async () => {
   const input = commentInputRef.value
   if (!input) return
 
-  input.form?.scrollIntoView({ block: 'nearest' })
-  input.focus({ preventScroll: true })
+  input.form?.scrollIntoView({block: 'nearest'})
+  input.focus({preventScroll: true})
 }
 
 const setReplyTarget = (comment, rootComment = null) => {
@@ -417,7 +434,7 @@ const cancelReply = () => {
 }
 
 const openImagePreview = (pictures, index) => {
-  imagePreview.value = { pictures, index }
+  imagePreview.value = {pictures, index}
 }
 
 const submitComment = async () => {
@@ -455,11 +472,13 @@ const submitComment = async () => {
 
 const handleDeleteComment = async (comment) => {
   try {
-    await ElMessageBox.confirm('确认删除这条评论吗？', '删除评论', {
-      type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消'
+    const confirmed = await confirmAction({
+      title: '删除这条评论？',
+      message: '删除后，这条评论将从讨论中移除。',
+      action: '删除评论',
+      danger: true
     })
+    if (!confirmed) return
 
     const response = await shareApi.deleteComment(comment.id)
     if (response?.code !== 200) {
@@ -481,11 +500,13 @@ const handleDeleteComment = async (comment) => {
 
 const handleDeleteMoment = async () => {
   try {
-    await ElMessageBox.confirm('确认删除这条动态吗？删除后会返回社区首页。', '删除动态', {
-      type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消'
+    const confirmed = await confirmAction({
+      title: '删除这条动态？',
+      message: '这条动态下的评论也会一并隐藏，随后将返回社区首页。',
+      action: '删除动态',
+      danger: true
     })
+    if (!confirmed) return
 
     const response = await shareApi.deleteMoment(momentId.value)
     if (response?.code !== 200) {
@@ -525,8 +546,8 @@ const formatTime = (value) => {
   if (value == null || value === '') return '—'
 
   const timestamp = typeof value === 'string'
-    ? value.trim().replace(/^(\d{4}-\d{2}-\d{2})\s+(?=\d{2}:\d{2})/, '$1T')
-    : value
+      ? value.trim().replace(/^(\d{4}-\d{2}-\d{2})\s+(?=\d{2}:\d{2})/, '$1T')
+      : value
   const date = new Date(timestamp)
   const time = date.getTime()
   if (Number.isNaN(time)) return '—'
@@ -552,7 +573,7 @@ const formatTime = (value) => {
 watch(momentId, () => {
   resetMomentDetailState()
   loadMomentDetail()
-}, { immediate: true })
+}, {immediate: true})
 </script>
 
 <style scoped>

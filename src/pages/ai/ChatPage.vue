@@ -1,54 +1,59 @@
 <template>
   <div class="chatbot-page ai-zone app-shell app-shell--internal" :class="{ 'is-dark': themeStore.isDark }">
     <main class="ai-zone__main">
-      <AIToolHeader />
+      <AIToolHeader/>
 
       <section class="chatbot-workspace" :class="{ 'is-sidebar-collapsed': isSidebarCollapsed }">
         <ChatHistory
-          v-if="!isCompactViewport"
-          v-show="!isSidebarCollapsed"
-          id="chat-history-panel"
-          ref="desktopHistoryRef"
-          class="desktop-history"
-          :groups="historyGroups"
-          :active-session-id="currentSessionId"
-          :busy="isChatBusy"
-          :loading="isLoadingHistory"
-          @create="handleNewChat"
-          @select="selectChat"
-          @rename="renameSession"
-          @delete="deleteChat"
+            v-if="!isCompactViewport"
+            v-show="!isSidebarCollapsed"
+            id="chat-history-panel"
+            ref="desktopHistoryRef"
+            class="desktop-history"
+            :groups="historyGroups"
+            :active-session-id="currentSessionId"
+            :busy="isChatBusy"
+            :loading="isLoadingHistory"
+            @create="handleNewChat"
+            @select="selectChat"
+            @rename="renameSession"
+            @delete="deleteChat"
         />
 
         <section class="chat-stage" aria-labelledby="chat-title">
           <header class="chat-stage__bar">
             <button
-              class="chat-icon-button"
-              type="button"
-              :title="historyToggleLabel"
-              :aria-label="historyToggleLabel"
-              :aria-expanded="isCompactViewport ? isMobileHistoryOpen : !isSidebarCollapsed"
-              :aria-controls="isCompactViewport ? undefined : 'chat-history-panel'"
-              :aria-haspopup="isCompactViewport ? 'dialog' : undefined"
-              @click="toggleSidebar"
+                class="chat-icon-button"
+                type="button"
+                :title="historyToggleLabel"
+                :aria-label="historyToggleLabel"
+                :aria-expanded="isCompactViewport ? isMobileHistoryOpen : !isSidebarCollapsed"
+                :aria-controls="isCompactViewport ? undefined : 'chat-history-panel'"
+                :aria-haspopup="isCompactViewport ? 'dialog' : undefined"
+                @click="toggleSidebar"
             >
-              <el-icon aria-hidden="true"><component :is="isCompactViewport || isSidebarCollapsed ? Expand : Fold" /></el-icon>
+              <el-icon aria-hidden="true">
+                <component :is="isCompactViewport || isSidebarCollapsed ? Expand : Fold"/>
+              </el-icon>
             </button>
             <h1 id="chat-title" :title="activeSessionTitle">{{ activeSessionTitle }}</h1>
             <button
-              class="chat-icon-button chat-clear-button"
-              type="button"
-              title="清空消息"
-              aria-label="清空当前会话的消息"
-              :disabled="isChatBusy || !currentSessionId || !currentMessages.length"
-              @click="clearCurrentSession"
+                class="chat-icon-button chat-clear-button"
+                type="button"
+                title="清空消息"
+                aria-label="清空当前会话的消息"
+                :disabled="isChatBusy || !currentSessionId || !currentMessages.length"
+                @click="clearCurrentSession"
             >
-              <el-icon aria-hidden="true"><Delete /></el-icon>
+              <el-icon aria-hidden="true">
+                <Delete/>
+              </el-icon>
               <span>清空消息</span>
             </button>
           </header>
 
-          <div ref="messagesContainer" class="messages-area" tabindex="0" role="region" aria-label="对话消息" @scroll="handleMessagesScroll">
+          <div ref="messagesContainer" class="messages-area" tabindex="0" role="region" aria-label="对话消息"
+               @scroll="handleMessagesScroll">
             <div v-if="isLoadingHistory || isSelectingSession" class="chat-loading" role="status">正在加载对话…</div>
 
             <div v-else class="chat-thread" :class="{ 'chat-thread--empty': !currentMessages.length }">
@@ -59,7 +64,8 @@
                   <span v-if="currentRoleMeta.roleCategory">{{ currentRoleMeta.roleCategory }}</span>
                   <dl v-if="currentRoleVariables.length">
                     <div v-for="[key, value] in currentRoleVariables" :key="key">
-                      <dt>{{ key }}</dt><dd>{{ value }}</dd>
+                      <dt>{{ key }}</dt>
+                      <dd>{{ value }}</dd>
                     </div>
                   </dl>
                 </div>
@@ -68,47 +74,55 @@
 
               <div v-if="!currentMessages.length && !isLoading" class="chat-empty">
                 <h2>{{ isRoleSession(currentSession) ? '开始角色对话' : '今天想聊什么？' }}</h2>
-                <p>{{ isRoleSession(currentSession) ? '按当前设定发送一条消息。' : '问一个技术问题，或把手头的想法理清楚。' }}</p>
+                <p>{{
+                    isRoleSession(currentSession) ? '按当前设定发送一条消息。' : '问一个技术问题，或把手头的想法理清楚。'
+                  }}</p>
                 <div v-if="!isRoleSession(currentSession)" class="chat-prompts">
                   <button
-                    v-for="prompt in quickPrompts"
-                    :key="prompt.label"
-                    type="button"
-                    :disabled="isChatBusy"
-                    @click="setQuickPrompt(prompt.text)"
+                      v-for="prompt in quickPrompts"
+                      :key="prompt.label"
+                      type="button"
+                      :disabled="isChatBusy"
+                      @click="setQuickPrompt(prompt.text)"
                   >
                     {{ prompt.label }}
-                    <el-icon aria-hidden="true"><ArrowRight /></el-icon>
+                    <el-icon aria-hidden="true">
+                      <ArrowRight/>
+                    </el-icon>
                   </button>
                 </div>
               </div>
 
               <article
-                v-for="(message, index) in currentMessages"
-                :key="`${currentSessionId}-${index}`"
-                class="chat-message"
-                :class="{ 'chat-message--user': message.role === 'user' }"
+                  v-for="(message, index) in currentMessages"
+                  :key="`${currentSessionId}-${index}`"
+                  class="chat-message"
+                  :class="{ 'chat-message--user': message.role === 'user' }"
               >
                 <div v-if="message.role === 'user'" class="chat-message__author chat-sr-only">你</div>
                 <div v-else class="chat-message__author">
-                  <span class="chat-assistant-mark" aria-hidden="true"><el-icon><ChatLineRound /></el-icon></span>
+                  <span class="chat-assistant-mark" aria-hidden="true"><el-icon><ChatLineRound/></el-icon></span>
                   {{ currentRoleMeta?.roleName || 'Halo 助手' }}
                 </div>
                 <div class="chat-message__content ai-markdown" v-html="formatMessage(message.content || '')"></div>
                 <div v-if="message.role !== 'user' || message.timestamp" class="chat-message__meta">
                   <AIMessageActions
-                    v-if="message.role === 'assistant' && !isLoading"
-                    :content="message.content || ''"
-                    :session-id="currentSessionId || ''"
-                    :message-index="index"
-                    @regenerate="handleRegenerate"
+                      v-if="message.role === 'assistant' && !isLoading"
+                      :content="message.content || ''"
+                      :session-id="currentSessionId || ''"
+                      :message-index="index"
+                      @regenerate="handleRegenerate"
                   />
-                  <time v-if="message.timestamp" :datetime="message.timestamp">{{ formatMessageTime(message.timestamp) }}</time>
+                  <time v-if="message.timestamp" :datetime="message.timestamp">{{
+                      formatMessageTime(message.timestamp)
+                    }}
+                  </time>
                 </div>
               </article>
 
-              <div v-if="isLoading && currentMessages.at(-1)?.role !== 'assistant'" class="chat-message chat-reply-status" role="status">
-                <span class="chat-assistant-mark" aria-hidden="true"><el-icon><ChatLineRound /></el-icon></span>
+              <div v-if="isLoading && currentMessages.at(-1)?.role !== 'assistant'"
+                   class="chat-message chat-reply-status" role="status">
+                <span class="chat-assistant-mark" aria-hidden="true"><el-icon><ChatLineRound/></el-icon></span>
                 正在回复…
               </div>
             </div>
@@ -116,28 +130,34 @@
 
           <div class="chat-composer-dock">
             <div class="chat-column">
-              <button v-if="showScrollToBottom && !isSelectingSession" class="chat-scroll-bottom" type="button" @click="scrollMessagesToBottom">
-                <el-icon aria-hidden="true"><ArrowDown /></el-icon>
+              <button v-if="showScrollToBottom && !isSelectingSession" class="chat-scroll-bottom" type="button"
+                      @click="scrollMessagesToBottom">
+                <el-icon aria-hidden="true">
+                  <ArrowDown/>
+                </el-icon>
                 回到最新消息
               </button>
 
               <form class="chat-composer" @submit.prevent="handleSendMessage">
                 <textarea
-                  ref="textareaRef"
-                  v-model="inputMessage"
-                  rows="2"
-                  aria-label="输入消息"
-                  placeholder="输入你的问题…"
-                  :disabled="isChatBusy"
-                  @keydown="handleComposerKeydown"
+                    ref="textareaRef"
+                    v-model="inputMessage"
+                    rows="2"
+                    aria-label="输入消息"
+                    placeholder="输入你的问题…"
+                    :disabled="isChatBusy"
+                    @keydown="handleComposerKeydown"
                 ></textarea>
                 <div class="chat-composer__actions">
                   <label class="chat-stream-option">
-                    <input v-model="isStreamingMode" type="checkbox" :disabled="isChatBusy" />
+                    <input v-model="isStreamingMode" type="checkbox" :disabled="isChatBusy"/>
                     流式输出
                   </label>
-                  <button class="chat-send-button" type="submit" title="发送消息" aria-label="发送消息" :disabled="!inputMessage.trim() || isChatBusy">
-                    <el-icon aria-hidden="true"><ArrowUp /></el-icon>
+                  <button class="chat-send-button" type="submit" title="发送消息" aria-label="发送消息"
+                          :disabled="!inputMessage.trim() || isChatBusy">
+                    <el-icon aria-hidden="true">
+                      <ArrowUp/>
+                    </el-icon>
                   </button>
                 </div>
               </form>
@@ -148,25 +168,25 @@
       </section>
 
       <el-drawer
-        v-if="isCompactViewport"
-        v-model="isMobileHistoryOpen"
-        class="chat-history-drawer"
-        title="历史会话"
-        direction="ltr"
-        size="min(320px, 88vw)"
-        destroy-on-close
-        @opened="mobileHistoryRef?.scrollToActive()"
+          v-if="isCompactViewport"
+          v-model="isMobileHistoryOpen"
+          class="chat-history-drawer"
+          title="历史会话"
+          direction="ltr"
+          size="min(320px, 88vw)"
+          destroy-on-close
+          @opened="mobileHistoryRef?.scrollToActive()"
       >
         <ChatHistory
-          ref="mobileHistoryRef"
-          :groups="historyGroups"
-          :active-session-id="currentSessionId"
-          :busy="isChatBusy"
-          :loading="isLoadingHistory"
-          @create="handleNewChat"
-          @select="selectChat"
-          @rename="renameSession"
-          @delete="deleteChat"
+            ref="mobileHistoryRef"
+            :groups="historyGroups"
+            :active-session-id="currentSessionId"
+            :busy="isChatBusy"
+            :loading="isLoadingHistory"
+            @create="handleNewChat"
+            @select="selectChat"
+            @rename="renameSession"
+            @delete="deleteChat"
         />
       </el-drawer>
     </main>
@@ -174,18 +194,19 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ArrowDown, ArrowRight, ArrowUp, ChatLineRound, Delete, Expand, Fold } from '@element-plus/icons-vue'
-import { useUserStore } from '@/stores/modules/user'
-import { useThemeStore } from '@/stores/modules/theme'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {inject, ref, computed, onMounted, onUnmounted, nextTick, watch} from 'vue'
+import {RouterLink, useRoute, useRouter} from 'vue-router'
+import {ArrowDown, ArrowRight, ArrowUp, ChatLineRound, Delete, Expand, Fold} from '@element-plus/icons-vue'
+import {useUserStore} from '@/stores/modules/user'
+import {useThemeStore} from '@/stores/modules/theme'
+import {ElMessage, ElMessageBox} from 'element-plus'
 import * as aiApi from '@/api/modules/ai/chat'
-import { renderAiMarkdown } from '@/utils/aiMarkdown'
+import {renderAiMarkdown} from '@/utils/aiMarkdown'
 import AIToolHeader from './components/AIToolHeader.vue'
 import AIMessageActions from './components/AIMessageActions.vue'
 import ChatHistory from './components/ChatHistory.vue'
 
+const confirmAction = inject('haloConfirm')
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
@@ -212,9 +233,9 @@ const currentSession = ref(null)
 const SCROLL_BOTTOM_THRESHOLD = 72
 
 const quickPrompts = [
-  { label: '设计一个接口', text: '帮我设计一个带缓存的用户查询接口' },
-  { label: '判断架构取舍', text: '怎么判断一个服务要不要拆分成微服务？' },
-  { label: '整理博客提纲', text: '把这段技术经历整理成一篇博客提纲' }
+  {label: '设计一个接口', text: '帮我设计一个带缓存的用户查询接口'},
+  {label: '判断架构取舍', text: '怎么判断一个服务要不要拆分成微服务？'},
+  {label: '整理博客提纲', text: '把这段技术经历整理成一篇博客提纲'}
 ]
 
 const isChatBusy = computed(() => isLoading.value || isLoadingHistory.value || isSelectingSession.value || isCreatingSession.value)
@@ -255,8 +276,8 @@ const currentRoleVariables = computed(() => {
   }
 
   return Object.entries(variables)
-    .filter(([, value]) => value !== null && value !== undefined && String(value).trim())
-    .slice(0, 4)
+      .filter(([, value]) => value !== null && value !== undefined && String(value).trim())
+      .slice(0, 4)
 })
 
 const showScrollToBottom = computed(() => currentMessages.value.length > 0 && !isUserNearBottom.value)
@@ -303,8 +324,8 @@ const getSessionActivityTime = (session) => {
   const updatedAt = session?.updatedAt ? new Date(session.updatedAt).getTime() : 0
   const createdAt = session?.createdAt ? new Date(session.createdAt).getTime() : 0
   const latestMessageTime = Array.isArray(session?.messages) && session.messages.length > 0
-    ? new Date(session.messages[session.messages.length - 1]?.timestamp || 0).getTime()
-    : 0
+      ? new Date(session.messages[session.messages.length - 1]?.timestamp || 0).getTime()
+      : 0
 
   const timestamp = Math.max(updatedAt || 0, createdAt || 0, latestMessageTime || 0)
   return Number.isNaN(timestamp) ? 0 : timestamp
@@ -321,7 +342,7 @@ const sortSessionsByRecent = () => {
   })
 }
 
-const syncCurrentSessionState = ({ scrollIntoView = false } = {}) => {
+const syncCurrentSessionState = ({scrollIntoView = false} = {}) => {
   syncCurrentSessionToList()
   sortSessionsByRecent()
 
@@ -335,8 +356,8 @@ const loadSessions = async () => {
     const response = await aiApi.getUserSessions(userStore.userInfo?.id)
     if (response.code === 200) {
       sessions.value = (response.data || [])
-        .filter(session => !isExcludedAgentSession(session))
-        .map(normalizeSession)
+          .filter(session => !isExcludedAgentSession(session))
+          .map(normalizeSession)
       sessions.value.forEach(session => session.messages.sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0)))
       sortSessionsByRecent()
     }
@@ -379,7 +400,7 @@ const selectSession = async (sessionId) => {
   const selection = ++latestSelection
   if (currentSessionId.value === sessionId) {
     isSelectingSession.value = false
-    scrollToBottom({ force: true })
+    scrollToBottom({force: true})
     return
   }
 
@@ -391,7 +412,7 @@ const selectSession = async (sessionId) => {
 
     currentSessionId.value = sessionId
     currentSession.value = normalizeSession(response.data)
-    syncCurrentSessionState({ scrollIntoView: true })
+    syncCurrentSessionState({scrollIntoView: true})
   } catch (error) {
     if (selection !== latestSelection) return
     console.error('加载会话详情失败:', error)
@@ -399,18 +420,20 @@ const selectSession = async (sessionId) => {
   } finally {
     if (selection === latestSelection) {
       isSelectingSession.value = false
-      if (currentSessionId.value === sessionId) scrollToBottom({ force: true })
+      if (currentSessionId.value === sessionId) scrollToBottom({force: true})
     }
   }
 }
 
 const deleteSession = async (sessionId) => {
   try {
-    await ElMessageBox.confirm('确定要删除这个会话吗？', '确认删除', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
+    const confirmed = await confirmAction({
+      title: '删除这个会话？',
+      message: '这个会话将从历史记录中移除。',
+      action: '删除会话',
+      danger: true
     })
+    if (!confirmed) return
     const response = await aiApi.deleteSession(sessionId, userStore.userInfo?.id)
     if (response.code === 200) {
       sessions.value = sessions.value.filter(s => s.sessionId !== sessionId)
@@ -434,11 +457,13 @@ const deleteSession = async (sessionId) => {
 const clearCurrentSession = async () => {
   if (isChatBusy.value || !currentSessionId.value) return
   try {
-    await ElMessageBox.confirm('确定要清空当前会话的所有消息吗？', '确认清空', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
+    const confirmed = await confirmAction({
+      title: '清空当前会话的消息？',
+      message: '将清空这个会话里的所有消息。',
+      action: '清空消息',
+      danger: true
     })
+    if (!confirmed) return
     const response = await aiApi.clearSessionMessages(currentSessionId.value, userStore.userInfo?.id)
     if (response.code === 200) {
       currentSession.value.messages = []
@@ -540,22 +565,22 @@ const handleSendMessage = async () => {
   }
 
   const shouldGenerateTitle = shouldAutoGenerateTitle(currentSession.value)
-  const userMessage = { role: 'user', content: message, timestamp: new Date().toISOString() }
+  const userMessage = {role: 'user', content: message, timestamp: new Date().toISOString()}
 
   if (!currentSession.value.messages) currentSession.value.messages = []
   currentSession.value.messages.push(userMessage)
   currentSession.value.updatedAt = userMessage.timestamp
 
-  syncCurrentSessionState({ scrollIntoView: true })
+  syncCurrentSessionState({scrollIntoView: true})
 
   if (shouldGenerateTitle) {
     currentSession.value.title = buildDraftTitle(message)
     currentSession.value.titleSource = 'AUTO'
-    syncCurrentSessionState({ scrollIntoView: true })
+    syncCurrentSessionState({scrollIntoView: true})
   }
 
   inputMessage.value = ''
-  scrollToBottom({ force: true, behavior: 'smooth' })
+  scrollToBottom({force: true, behavior: 'smooth'})
   isLoading.value = true
 
   try {
@@ -567,14 +592,14 @@ const handleSendMessage = async () => {
         timestamp: new Date().toISOString()
       })
       currentSession.value.updatedAt = new Date().toISOString()
-      syncCurrentSessionState({ scrollIntoView: true })
+      syncCurrentSessionState({scrollIntoView: true})
     }
     if (shouldGenerateTitle) autoGenerateSessionTitle(currentSessionId.value, message)
   } catch (error) {
     ElMessage.error('发送消息失败: ' + error.message)
   } finally {
     isLoading.value = false
-    scrollToBottom({ force: false })
+    scrollToBottom({force: false})
   }
 }
 
@@ -585,47 +610,47 @@ const sendMessageToAI = async (sessionId, content, requestId) => {
       let hasAddedMessage = false
 
       aiApi.sendChatMessageStream(
-        sessionId,
-        content,
-        userStore.userInfo?.id,
-        requestId,
-        (data) => {
-          let replyContent = ''
-          if (data && typeof data === 'object') replyContent = data.reply || data.fullReply || data.content || data.fullContent || data.message || ''
-          else if (typeof data === 'string') replyContent = data
-          if (!replyContent) return
+          sessionId,
+          content,
+          userStore.userInfo?.id,
+          requestId,
+          (data) => {
+            let replyContent = ''
+            if (data && typeof data === 'object') replyContent = data.reply || data.fullReply || data.content || data.fullContent || data.message || ''
+            else if (typeof data === 'string') replyContent = data
+            if (!replyContent) return
 
-          fullResponse += replyContent
-          if (!currentSession.value.messages) currentSession.value.messages = []
+            fullResponse += replyContent
+            if (!currentSession.value.messages) currentSession.value.messages = []
 
-          if (!hasAddedMessage) {
-            currentSession.value.messages.push({
-              role: 'assistant',
-              content: fullResponse,
-              timestamp: new Date().toISOString()
-            })
-            hasAddedMessage = true
-          } else {
-            const lastIndex = currentSession.value.messages.length - 1
-            if (lastIndex >= 0 && currentSession.value.messages[lastIndex].role === 'assistant') {
-              currentSession.value.messages[lastIndex].content = fullResponse
+            if (!hasAddedMessage) {
+              currentSession.value.messages.push({
+                role: 'assistant',
+                content: fullResponse,
+                timestamp: new Date().toISOString()
+              })
+              hasAddedMessage = true
+            } else {
+              const lastIndex = currentSession.value.messages.length - 1
+              if (lastIndex >= 0 && currentSession.value.messages[lastIndex].role === 'assistant') {
+                currentSession.value.messages[lastIndex].content = fullResponse
+              }
             }
+            nextTick(() => scrollToBottom({force: false}))
+          },
+          (error) => {
+            console.error('AI流式请求错误:', error)
+            reject(error)
+          },
+          () => {
+            if (hasAddedMessage && currentSession.value.messages.length > 0) {
+              const lastMessage = currentSession.value.messages[currentSession.value.messages.length - 1]
+              if (lastMessage.role === 'assistant') lastMessage.content = fullResponse
+            }
+            currentSession.value.updatedAt = new Date().toISOString()
+            syncCurrentSessionState({scrollIntoView: true})
+            resolve(fullResponse)
           }
-          nextTick(() => scrollToBottom({ force: false }))
-        },
-        (error) => {
-          console.error('AI流式请求错误:', error)
-          reject(error)
-        },
-        () => {
-          if (hasAddedMessage && currentSession.value.messages.length > 0) {
-            const lastMessage = currentSession.value.messages[currentSession.value.messages.length - 1]
-            if (lastMessage.role === 'assistant') lastMessage.content = fullResponse
-          }
-          currentSession.value.updatedAt = new Date().toISOString()
-          syncCurrentSessionState({ scrollIntoView: true })
-          resolve(fullResponse)
-        }
       ).catch(error => {
         console.error('流式请求失败:', error)
         reject(error)
@@ -660,10 +685,10 @@ const handleRegenerate = async (messageIndex) => {
   const userContent = userMessage.content.trim()
   messages.splice(messageIndex)
   currentSession.value.updatedAt = new Date().toISOString()
-  syncCurrentSessionState({ scrollIntoView: true })
+  syncCurrentSessionState({scrollIntoView: true})
 
   isLoading.value = true
-  scrollToBottom({ force: true, behavior: 'smooth' })
+  scrollToBottom({force: true, behavior: 'smooth'})
 
   try {
     const response = await sendMessageToAI(currentSessionId.value, userContent, generateChatRequestId())
@@ -674,17 +699,20 @@ const handleRegenerate = async (messageIndex) => {
         timestamp: new Date().toISOString()
       })
       currentSession.value.updatedAt = new Date().toISOString()
-      syncCurrentSessionState({ scrollIntoView: true })
+      syncCurrentSessionState({scrollIntoView: true})
     }
   } catch (error) {
     ElMessage.error('重新生成失败: ' + error.message)
   } finally {
     isLoading.value = false
-    scrollToBottom({ force: false })
+    scrollToBottom({force: false})
   }
 }
 
-const formatMessageTime = (timestamp) => new Date(timestamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+const formatMessageTime = (timestamp) => new Date(timestamp).toLocaleTimeString('zh-CN', {
+  hour: '2-digit',
+  minute: '2-digit'
+})
 
 const getSessionDisplayTitle = (session) => {
   if (session?.title?.trim()) return session.title.trim()
@@ -703,7 +731,7 @@ const historyGroups = computed(() => {
   const olderEntries = []
 
   for (const session of sessions.value) {
-    const entry = { sessionId: session.sessionId, title: getSessionDisplayTitle(session) }
+    const entry = {sessionId: session.sessionId, title: getSessionDisplayTitle(session)}
     const timestamp = getSessionActivityTime(session)
     if (timestamp >= today.getTime()) todayEntries.push(entry)
     else if (timestamp >= weekStart.getTime()) weekEntries.push(entry)
@@ -711,9 +739,9 @@ const historyGroups = computed(() => {
   }
 
   return [
-    { label: '今天', entries: todayEntries },
-    { label: '过去 7 天', entries: weekEntries },
-    { label: '更早', entries: olderEntries }
+    {label: '今天', entries: todayEntries},
+    {label: '过去 7 天', entries: weekEntries},
+    {label: '更早', entries: olderEntries}
   ].filter(group => group.entries.length > 0)
 })
 
@@ -723,7 +751,7 @@ const renameSession = async (sessionId) => {
   if (!session) return
 
   try {
-    const { value } = await ElMessageBox.prompt('输入新的会话标题。', '重命名会话', {
+    const {value} = await ElMessageBox.prompt('输入新的会话标题。', '重命名会话', {
       confirmButtonText: '保存',
       cancelButtonText: '取消',
       inputValue: getSessionDisplayTitle(session),
@@ -759,7 +787,7 @@ const handleMessagesScroll = () => {
   isUserNearBottom.value = isMessagesNearBottom()
 }
 
-const scrollToBottom = ({ force = false, behavior = 'auto' } = {}) => {
+const scrollToBottom = ({force = false, behavior = 'auto'} = {}) => {
   nextTick(() => {
     const container = messagesContainer.value
     if (!container) return
@@ -774,7 +802,7 @@ const scrollToBottom = ({ force = false, behavior = 'auto' } = {}) => {
 }
 
 const scrollMessagesToBottom = () => {
-  scrollToBottom({ force: true, behavior: 'smooth' })
+  scrollToBottom({force: true, behavior: 'smooth'})
 }
 
 const scrollActiveSessionIntoView = () => {
@@ -803,7 +831,7 @@ onMounted(async () => {
     ElMessage.error('初始化失败: ' + error.message)
   } finally {
     isLoadingHistory.value = false
-    scrollToBottom({ force: true })
+    scrollToBottom({force: true})
   }
 })
 
@@ -838,7 +866,7 @@ watch([currentSessionId, sessions], () => {
       createdAt: s.createdAt
     }))
   }))
-}, { deep: true })
+}, {deep: true})
 </script>
 
 <style scoped>

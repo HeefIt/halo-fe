@@ -1,831 +1,327 @@
 <template>
-  <div
-    class="practice-detail-page app-shell app-shell--internal"
-    :class="{ 'is-dark': themeStore.isDark }"
-  >
-    <Header />
-
-    <main class="main-content">
-      <div class="container">
-        <div class="back-row">
-          <button class="back-btn" @click="goBack">返回练习记录</button>
+  <div class="app-shell app-shell--internal learning-page">
+    <AppHeader/>
+    <main class="learning-workspace" :aria-busy="loading">
+      <header class="learning-heading">
+        <div>
+          <h1>练习详情</h1>
+          <p v-if="detail && !errorMessage" class="learning-muted practice-detail-context">
+            {{ getSubjectTypeLabel(detail.subjectType) }}
+            <template v-if="detail.categoryNameSnapshot"> · {{ detail.categoryNameSnapshot }}</template>
+            <span class="learning-number">{{ formatPracticeDate(practiceDate) }}</span>
+          </p>
         </div>
-
-        <section class="hero-panel">
-          <div class="hero-copy">
-            <span class="hero-kicker">PRACTICE DETAIL</span>
-            <h1 class="hero-title">练习详情 #{{ practiceDetail.id }}</h1>
-          </div>
-
-          <button class="refresh-btn" @click="refreshData">刷新数据</button>
-        </section>
-
-        <section class="summary-strip">
-          <article class="summary-unit summary-unit-strong">
-            <span class="summary-label">正确率</span>
-            <strong class="summary-value">{{ accuracyRate }}%</strong>
-            <span class="summary-meta">本次练习共 {{ practiceDetail.subjectCount }} 题</span>
-          </article>
-          <article class="summary-unit">
-            <span class="summary-label">练习时间</span>
-            <strong class="summary-value">{{ formatDate(practiceDetail.practiceDate) }}</strong>
-            <span class="summary-meta">{{ getSubjectTypeLabel(practiceDetail.subjectType) }}</span>
-          </article>
-          <article class="summary-unit">
-            <span class="summary-label">获得积分</span>
-            <strong class="summary-value">{{ practiceDetail.earnedPoints }}</strong>
-            <span class="summary-meta">待判题 {{ practiceDetail.pendingCount || 0 }} 道</span>
-          </article>
-        </section>
-
-        <div class="content-grid">
-          <section class="review-panel">
-            <div class="panel-head">
-              <div>
-                <h2 class="panel-title">题目回顾</h2>
-              </div>
-
-              <div class="filter-tabs">
-                <button
-                  class="filter-tab"
-                  :class="{ active: activeTab === 'all' }"
-                  @click="activeTab = 'all'"
-                >
-                  全部题目
-                </button>
-                <button
-                  class="filter-tab"
-                  :class="{ active: activeTab === 'incorrect' }"
-                  @click="activeTab = 'incorrect'"
-                >
-                  错误题目
-                </button>
-              </div>
-            </div>
-
-            <div class="question-stream">
-              <article
-                v-for="(question, index) in displayedQuestions"
-                :key="question.id"
-                class="question-row"
-                :class="{ incorrect: question.stateClass === 'wrong' }"
-              >
-                <div class="question-head">
-                  <div class="question-index-row">
-                    <span class="question-index">Q{{ index + 1 }}</span>
-                    <span class="question-state" :class="question.stateClass">
-                      {{ question.stateLabel }}
-                    </span>
-                  </div>
-
-                  <div class="question-actions">
-                    <button class="action-btn" @click="reviewQuestion(question)">复习</button>
-                    <button
-                      v-if="question.canRepractice"
-                      class="action-btn action-btn-primary"
-                      @click="repracticeQuestion(question)"
-                    >
-                      重练
-                    </button>
-                  </div>
-                </div>
-
-                <h3 class="question-title">{{ question.title }}</h3>
-
-                <div class="answer-grid">
-                  <div class="answer-item">
-                    <span class="answer-label">你的答案</span>
-                    <strong class="answer-value" :class="question.answerClass">
-                      {{ question.userAnswer }}
-                    </strong>
-                  </div>
-
-                  <div class="answer-item">
-                    <span class="answer-label">正确答案</span>
-                    <strong class="answer-value correct">{{ question.correctAnswer }}</strong>
-                  </div>
-                </div>
-
-                <div
-                  v-if="question.judgeReason || question.matchedPoints.length || question.missedPoints.length"
-                  class="judge-feedback"
-                >
-                  <div v-if="question.judgeReason" class="feedback-row">
-                    <span class="feedback-label">判题说明</span>
-                    <p class="feedback-text">{{ question.judgeReason }}</p>
-                  </div>
-
-                  <div v-if="question.matchedPoints.length" class="feedback-row">
-                    <span class="feedback-label">命中得分点</span>
-                    <div class="feedback-tags">
-                      <span
-                        v-for="point in question.matchedPoints"
-                        :key="`matched-${question.id}-${point}`"
-                        class="feedback-tag feedback-tag-positive"
-                      >
-                        {{ point }}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div v-if="question.missedPoints.length" class="feedback-row">
-                    <span class="feedback-label">缺失得分点</span>
-                    <div class="feedback-tags">
-                      <span
-                        v-for="point in question.missedPoints"
-                        :key="`missed-${question.id}-${point}`"
-                        class="feedback-tag feedback-tag-warning"
-                      >
-                        {{ point }}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            </div>
-          </section>
-
-          <aside class="aside-column">
-            <section class="aside-panel">
-              <div class="panel-head">
-                <div>
-                  <h2 class="panel-title">本次统计</h2>
-                </div>
-              </div>
-
-              <div class="note-list">
-                <div class="note-item">
-                  <span class="note-label">答对题数</span>
-                  <strong class="note-value">{{ practiceDetail.correctCount }}</strong>
-                </div>
-                <div class="note-item">
-                  <span class="note-label">错误题数</span>
-                  <strong class="note-value">{{ incorrectQuestions.length }}</strong>
-                </div>
-                <div class="note-item">
-                  <span class="note-label">总用时</span>
-                  <strong class="note-value">{{ formatTime(practiceDetail.timeSpent) }}</strong>
-                </div>
-              </div>
-            </section>
-
-            <section class="aside-panel">
-              <div class="panel-head">
-                <div>
-                  <h2 class="panel-title">分析摘要</h2>
-                </div>
-              </div>
-
-              <div class="insight-list">
-                <div class="insight-item">
-                  <span class="insight-label">正确率趋势</span>
-                  <strong class="insight-value">{{ accuracyRate >= 90 ? '状态稳定' : '仍有提升空间' }}</strong>
-                </div>
-                <div class="insight-item">
-                  <span class="insight-label">题型表现</span>
-                  <strong class="insight-value">{{ getSubjectTypeLabel(practiceDetail.subjectType) }}</strong>
-                </div>
-                <div class="insight-item">
-                  <span class="insight-label">建议动作</span>
-                  <strong class="insight-value">{{ incorrectQuestions.length ? '优先复盘错题' : '可以继续下一组练习' }}</strong>
-                </div>
-              </div>
-            </section>
-          </aside>
+        <div class="learning-heading-actions">
+          <RouterLink class="learning-control" :to="backLink">返回练习记录</RouterLink>
+          <button class="learning-control" type="button" :disabled="loading" @click="fetchPracticeDetail">刷新数据
+          </button>
         </div>
+      </header>
+
+      <div v-if="loading" class="learning-panel learning-list-state" role="status">正在加载练习详情…</div>
+      <div v-else-if="errorMessage" class="learning-panel learning-list-state">
+        <p role="alert">{{ errorMessage }}</p>
+        <button class="learning-control" type="button" @click="fetchPracticeDetail">重试</button>
       </div>
+      <template v-else-if="detail">
+        <section class="learning-panel detail-summary" aria-label="本次练习概览">
+          <dl class="learning-summary learning-number">
+            <div>
+              <dt>本次正确率</dt>
+              <dd>{{ accuracyRate }}%</dd>
+            </div>
+            <div>
+              <dt>答对题数</dt>
+              <dd>{{ detail.correctCount ?? 0 }} / {{ detail.subjectCount ?? 0 }}</dd>
+            </div>
+            <div>
+              <dt>待判题</dt>
+              <dd>{{ detail.pendingCount ?? 0 }} 题</dd>
+            </div>
+            <div>
+              <dt>本次用时</dt>
+              <dd>{{ formatPracticeTime(detail.totalTime) }}</dd>
+            </div>
+            <div>
+              <dt>获得积分</dt>
+              <dd>{{ detail.totalScore ?? 0 }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="learning-panel" aria-labelledby="review-heading">
+          <header class="learning-panel-head">
+            <h2 id="review-heading">题目回顾</h2>
+            <div class="learning-controls" role="group" aria-label="回顾范围">
+              <button class="learning-control" type="button" :aria-pressed="!onlyIncorrect"
+                      @click="onlyIncorrect = false">全部题目
+              </button>
+              <button class="learning-control" type="button" :aria-pressed="onlyIncorrect"
+                      @click="onlyIncorrect = true">错误题目
+              </button>
+            </div>
+          </header>
+
+          <div v-if="!displayedQuestions.length" class="learning-list-state" role="status">
+            {{ onlyIncorrect ? '本次练习暂无错误题目' : '本次练习暂无作答记录' }}
+          </div>
+          <article v-for="question in displayedQuestions" :key="question.id" class="review-question">
+            <div class="review-question-heading">
+              <div class="review-question-meta">
+                <span class="learning-muted learning-number">第 {{ question.number }} 题</span>
+                <span class="learning-tag learning-tag--status" :class="question.statusClass">{{
+                    question.statusLabel
+                  }}</span>
+              </div>
+              <div class="learning-controls">
+                <button class="learning-control" type="button" @click="openQuestionPractice(question)">复习</button>
+                <button
+                    v-if="question.canRepractice"
+                    class="learning-control learning-control--primary"
+                    type="button"
+                    @click="openQuestionPractice(question)"
+                >重练
+                </button>
+              </div>
+            </div>
+            <h3>{{ question.subjectName || `题目 #${question.subjectId}` }}</h3>
+
+            <dl class="review-answers">
+              <div>
+                <dt>你的答案</dt>
+                <dd>{{ question.userAnswer || '未作答' }}</dd>
+              </div>
+              <div>
+                <dt>参考答案</dt>
+                <dd>{{ question.correctAnswer || '暂无参考答案' }}</dd>
+              </div>
+            </dl>
+
+            <dl v-if="question.judgeReason || question.matched.length || question.missed.length"
+                class="review-feedback">
+              <div v-if="question.judgeReason">
+                <dt>判题说明</dt>
+                <dd>{{ question.judgeReason }}</dd>
+              </div>
+              <div v-if="question.matched.length">
+                <dt>命中得分点</dt>
+                <dd class="review-feedback-tags">
+                  <span v-for="point in question.matched" :key="point"
+                        class="learning-tag learning-tag--positive">{{ point }}</span>
+                </dd>
+              </div>
+              <div v-if="question.missed.length">
+                <dt>缺失得分点</dt>
+                <dd class="review-feedback-tags">
+                  <span v-for="point in question.missed" :key="point"
+                        class="learning-tag learning-tag--warning">{{ point }}</span>
+                </dd>
+              </div>
+            </dl>
+          </article>
+        </section>
+      </template>
     </main>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { getPracticeSessionDetail } from '@/api/modules/question/practiceSession'
-import { useThemeStore } from '@/stores/modules/theme'
-import { usePracticeStore } from '@/stores/modules/practice'
-import Header from '@/layouts/AppHeader.vue'
+import {computed, ref, watch} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
+import {getPracticeSessionDetail} from '@/api/modules/question/practiceSession'
+import {usePracticeStore} from '@/stores/modules/practice'
+import AppHeader from '@/layouts/AppHeader.vue'
+import {formatPracticeDate, formatPracticeTime, getAccuracyPercent, getSubjectTypeLabel} from './practiceDisplay'
+import '@/styles/learning-list.css'
 
 const route = useRoute()
 const router = useRouter()
-const themeStore = useThemeStore()
 const practiceStore = usePracticeStore()
-
-const activeTab = ref('all')
+const backLink = computed(() => ({name: 'PracticeHistory', query: route.query}))
+const onlyIncorrect = ref(false)
 const loading = ref(false)
+const errorMessage = ref('')
+const detail = ref(null)
+let requestId = 0
 
-const practiceDetail = ref({
-  id: null,
-  practiceDate: '',
-  subjectCount: 0,
-  correctCount: 0,
-  pendingCount: 0,
-  timeSpent: 0,
-  subjectType: 0,
-  categoryId: null,
-  categoryNameSnapshot: '',
-  labelNameSnapshot: '',
-  earnedPoints: 0,
-  questions: []
-})
-
-const incorrectQuestions = computed(() => {
-  return practiceDetail.value.questions.filter(q => q.stateClass === 'wrong')
-})
-
-const displayedQuestions = computed(() => {
-  return activeTab.value === 'incorrect' ? incorrectQuestions.value : practiceDetail.value.questions
-})
-
+const practiceDate = computed(() => detail.value.completedTime || detail.value.lastAnswerTime || detail.value.startedTime)
 const accuracyRate = computed(() => {
-  if (!practiceDetail.value.subjectCount) {
-    return 0
-  }
-  return Math.round((practiceDetail.value.correctCount / practiceDetail.value.subjectCount) * 100)
+  const {accuracyRate, correctCount, subjectCount} = detail.value
+  return getAccuracyPercent(accuracyRate ?? (subjectCount ? correctCount / subjectCount * 100 : 0))
 })
+const questions = computed(() => (detail.value?.questions || []).map((question, index) => ({
+  ...question,
+  number: index + 1,
+  matched: splitPoints(question.matchedPoints),
+  missed: splitPoints(question.missedPoints),
+  ...judgeState(question)
+})))
+const displayedQuestions = computed(() => onlyIncorrect.value ? questions.value.filter(question => question.incorrect) : questions.value)
 
-const splitJudgePoints = (text) => {
-  if (!text) {
-    return []
+function splitPoints(text) {
+  return [...new Set((text || '').split(/[、,，;；\n]/).map(item => item.trim()).filter(Boolean))]
+}
+
+function judgeState(question) {
+  const status = Number(question.judgeStatus)
+  if (status === 1) return {statusLabel: '正确', statusClass: 'learning-tag--positive'}
+  if (status === 2) return {statusLabel: '部分正确', statusClass: 'learning-tag--warning', canRepractice: true}
+  if (status === 3 || status === 4) return {statusLabel: '待判定', statusClass: 'learning-tag--blue'}
+  if (question.judgeStatus == null && Number(question.isCorrect) === 1) {
+    return {statusLabel: '正确', statusClass: 'learning-tag--positive'}
   }
-
-  return text
-    .split(/[、,，;；\n]/)
-    .map(item => item.trim())
-    .filter(Boolean)
+  return {statusLabel: '错误', statusClass: 'learning-tag--error', incorrect: true, canRepractice: true}
 }
 
-const goBack = () => {
-  router.push('/practice-history')
-}
-
-const refreshData = () => {
-  fetchPracticeDetail()
-}
-
-const buildRepracticeContext = () => {
-  return {
-    sourceType: 2,
-    subjectType: Number(practiceDetail.value.subjectType ?? 0),
-    categoryId: Number(practiceDetail.value.categoryId ?? 0) || null,
-    categoryNameSnapshot: practiceDetail.value.categoryNameSnapshot || '练习记录复盘',
-    labelNames: splitJudgePoints(practiceDetail.value.labelNameSnapshot)
-  }
-}
-
-const openQuestionPractice = (question) => {
-  practiceStore.setProblemList([
-    {
-      id: question.subjectId,
-      subjectType: Number(practiceDetail.value.subjectType ?? 0)
-    }
-  ])
+function openQuestionPractice(question) {
+  const session = detail.value
+  const subjectType = Number(question.subjectType ?? session.subjectType ?? 0)
+  practiceStore.setProblemList([{id: question.subjectId, subjectType}])
   practiceStore.clearPracticeSession()
-  practiceStore.setPracticeContext(buildRepracticeContext())
+  practiceStore.setPracticeContext({
+    sourceType: 2,
+    subjectType: Number(session.subjectType ?? 0),
+    categoryId: Number(session.categoryId ?? 0) || null,
+    categoryNameSnapshot: session.categoryNameSnapshot || '练习记录复盘',
+    labelNames: splitPoints(session.labelNameSnapshot)
+  })
   practiceStore.setCurrentProblemId(question.subjectId)
   router.push(`/practice/${question.subjectId}`)
 }
 
-const reviewQuestion = (question) => {
-  openQuestionPractice(question)
-}
-
-const repracticeQuestion = (question) => {
-  openQuestionPractice(question)
-}
-
-const formatDate = (dateString) => {
-  const date = new Date(dateString)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-}
-
-const formatTime = (seconds) => {
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins}分${secs}秒`
-}
-
-const getSubjectTypeLabel = (type) => {
-  const typeMap = {
-    0: '混合题型',
-    1: '单选题',
-    2: '多选题',
-    3: '判断题',
-    4: '简答题'
-  }
-  return typeMap[type] || '未知'
-}
-
-const resolveJudgeState = (question) => {
-  const judgeStatus = Number(question.judgeStatus)
-  if (judgeStatus === 1) {
-    return { stateLabel: '正确', stateClass: 'correct', answerClass: '', canRepractice: false }
-  }
-  if (judgeStatus === 2) {
-    return { stateLabel: '部分正确', stateClass: 'partial', answerClass: 'partial', canRepractice: true }
-  }
-  if (judgeStatus === 3 || judgeStatus === 4) {
-    return { stateLabel: '待判定', stateClass: 'pending', answerClass: 'pending', canRepractice: false }
-  }
-  return { stateLabel: '错误', stateClass: 'wrong', answerClass: 'wrong', canRepractice: true }
-}
-
-const fetchPracticeDetail = async () => {
+async function fetchPracticeDetail() {
+  const id = ++requestId
   loading.value = true
+  errorMessage.value = ''
   try {
-    const res = await getPracticeSessionDetail(route.params.id)
-    if (res.code !== 200) {
-      ElMessage.error(res.message || '获取练习详情失败')
-      if ((res.message || '').includes('练习会话不存在')) {
-        router.replace('/practice-history')
-      }
+    const response = await getPracticeSessionDetail(route.params.id)
+    if (id !== requestId) return
+    if (response?.success === false || response?.code !== 200 || !response.data) {
+      errorMessage.value = response?.message || '练习详情加载失败，请重试'
       return
     }
-
-    const detail = res.data || {}
-    practiceDetail.value = {
-      id: detail.id,
-      practiceDate: detail.completedTime || detail.lastAnswerTime || detail.startedTime,
-      subjectCount: Number(detail.subjectCount ?? 0),
-      correctCount: Number(detail.correctCount ?? 0),
-      pendingCount: Number(detail.pendingCount ?? 0),
-      timeSpent: Number(detail.totalTime ?? 0),
-      subjectType: Number(detail.subjectType ?? 0),
-      categoryId: Number(detail.categoryId ?? 0) || null,
-      categoryNameSnapshot: detail.categoryNameSnapshot || '',
-      labelNameSnapshot: detail.labelNameSnapshot || '',
-      earnedPoints: Number(detail.totalScore ?? 0),
-      questions: (detail.questions || []).map((question) => ({
-        id: question.id,
-        subjectId: question.subjectId,
-        title: question.subjectName || `题目 #${question.subjectId}`,
-        userAnswer: question.userAnswer || '未作答',
-        correctAnswer: question.correctAnswer || '暂无参考答案',
-        judgeStatus: Number(question.judgeStatus ?? 0),
-        isCorrect: Number(question.isCorrect ?? 0) === 1,
-        judgeReason: question.judgeReason || '',
-        matchedPoints: splitJudgePoints(question.matchedPoints),
-        missedPoints: splitJudgePoints(question.missedPoints),
-        ...resolveJudgeState(question)
-      }))
-    }
-  } catch (error) {
-    console.error('获取练习详情失败:', error)
-    ElMessage.error('获取练习详情失败')
+    detail.value = response.data
+  } catch {
+    if (id === requestId) errorMessage.value = '练习详情加载失败，请重试'
   } finally {
-    loading.value = false
+    if (id === requestId) loading.value = false
   }
 }
 
-onMounted(() => {
+watch(() => route.params.id, () => {
+  if (route.name !== 'PracticeHistoryDetail') return
+  onlyIncorrect.value = false
+  detail.value = null
   fetchPracticeDetail()
-})
+}, {immediate: true})
 </script>
 
 <style scoped>
-.practice-detail-page {
-  --detail-bg: #f3f5f8;
-  --detail-surface: #ffffff;
-  --detail-surface-soft: #eef2f6;
-  --detail-border: rgba(15, 23, 42, 0.1);
-  --detail-line: rgba(15, 23, 42, 0.06);
-  --detail-text: var(--color-text);
-  --detail-text-soft: var(--color-text-secondary);
-  --detail-text-faint: var(--color-text-muted);
-  --detail-accent: #2563eb;
-  --detail-accent-soft: rgba(37, 99, 235, 0.08);
-  --detail-accent-line: rgba(37, 99, 235, 0.16);
-  min-height: 100vh;
-  background: var(--detail-bg);
+.practice-detail-context {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
 }
 
-.practice-detail-page.is-dark {
-  --detail-bg: #09111c;
-  --detail-surface: #0f172a;
-  --detail-surface-soft: #111c31;
-  --detail-border: rgba(148, 163, 184, 0.14);
-  --detail-line: rgba(148, 163, 184, 0.1);
-  --detail-text: var(--text-1);
-  --detail-text-soft: var(--text-2);
-  --detail-text-faint: var(--text-3);
-  --detail-accent: #60a5fa;
-  --detail-accent-soft: rgba(96, 165, 250, 0.12);
-  --detail-accent-line: rgba(96, 165, 250, 0.18);
+.practice-detail-context span {
+  display: inline-block;
+  margin-inline-start: 8px;
 }
 
-.main-content {
-  padding: 94px 20px 36px;
+.detail-summary {
+  --learning-summary-columns: 5;
+  margin-bottom: 16px;
 }
 
-.container {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 0 20px;
+.review-question {
+  border-top: 1px solid var(--learning-line);
+  padding: 16px var(--learning-gutter) 18px;
+  overflow-wrap: anywhere;
 }
 
-.back-row {
-  margin-bottom: 12px;
-}
-
-.back-btn,
-.refresh-btn,
-.filter-tab,
-.action-btn {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--detail-border);
-  background: var(--detail-surface);
-  color: var(--detail-text);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.hero-panel,
-.summary-strip,
-.review-panel,
-.aside-panel {
-  border: 1px solid var(--detail-border);
-  background: var(--detail-surface);
-}
-
-.hero-panel {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  align-items: end;
-  padding: 22px 24px;
-}
-
-.hero-kicker,
-.summary-label,
-.answer-label,
-.note-label,
-.insight-label {
-  color: var(--detail-text-faint);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.hero-title {
-  margin: 6px 0 0;
-  color: var(--detail-text);
-  font-size: clamp(30px, 4vw, 42px);
-  line-height: 0.96;
-  letter-spacing: -0.04em;
-}
-
-.hero-subtitle,
-.summary-meta,
-.panel-desc {
-  color: var(--detail-text-soft);
-  font-size: 14px;
-  line-height: 1.7;
-}
-
-.hero-subtitle {
-  max-width: 640px;
-  margin: 10px 0 0;
-}
-
-.refresh-btn {
-  border-color: var(--detail-accent-line);
-  background: var(--detail-accent-soft);
-  color: var(--detail-accent);
-}
-
-.summary-strip {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
-  margin-top: 14px;
-}
-
-.summary-unit {
-  display: grid;
-  gap: 8px;
-  padding: 16px 18px;
-  border-right: 1px solid var(--detail-line);
-}
-
-.summary-unit:last-child {
-  border-right: none;
-}
-
-.summary-unit-strong {
-  background: var(--detail-surface-soft);
-}
-
-.summary-value {
-  color: var(--detail-text);
-  font-size: clamp(24px, 3vw, 34px);
-  line-height: 1.1;
-  letter-spacing: -0.04em;
-}
-
-.content-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.36fr) 320px;
-  gap: 16px;
-  margin-top: 16px;
-}
-
-.review-panel,
-.aside-panel {
-  padding: 16px;
-}
-
-.aside-column {
-  display: grid;
-  gap: 16px;
-}
-
-.panel-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: start;
-}
-
-.panel-title {
-  margin: 0;
-  color: var(--detail-text);
-  font-size: 18px;
-}
-
-.panel-desc {
-  margin: 6px 0 0;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.filter-tabs {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.filter-tab.active,
-.action-btn-primary {
-  border-color: var(--detail-accent);
-  background: var(--detail-accent-soft);
-  color: var(--detail-accent);
-}
-
-.question-stream,
-.note-list,
-.insight-list {
-  display: grid;
-  gap: 12px;
-  margin-top: 14px;
-}
-
-.question-row {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--detail-border);
-  background: var(--detail-surface);
-}
-
-.question-row.incorrect {
-  border-left: 3px solid #b91c1c;
-}
-
-.question-head,
-.question-index-row,
-.question-actions {
+.review-question-heading {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.question-head {
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.question-index {
-  color: var(--detail-text-faint);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.question-state {
-  display: inline-flex;
+.review-question-meta {
+  display: flex;
   align-items: center;
-  min-height: 22px;
-  padding: 0 8px;
-  border: 1px solid rgba(239, 68, 68, 0.16);
-  background: rgba(239, 68, 68, 0.08);
-  color: #b91c1c;
-  font-size: 12px;
-  font-weight: 700;
+  gap: 8px;
 }
 
-.question-state.correct {
-  border-color: rgba(34, 197, 94, 0.16);
-  background: rgba(34, 197, 94, 0.08);
-  color: #15803d;
+.review-question h3 {
+  margin: 10px 0 12px;
+  font-size: 15px;
+  font-weight: 650;
+  white-space: pre-wrap;
 }
 
-.question-state.partial {
-  border-color: rgba(245, 158, 11, 0.2);
-  background: rgba(245, 158, 11, 0.1);
-  color: #b45309;
-}
-
-.question-state.pending {
-  border-color: rgba(59, 130, 246, 0.18);
-  background: rgba(59, 130, 246, 0.08);
-  color: #2563eb;
-}
-
-.practice-detail-page.is-dark .question-state {
-  color: #fca5a5;
-}
-
-.practice-detail-page.is-dark .question-state.correct {
-  color: #86efac;
-}
-
-.question-title {
-  margin: 0;
-  color: var(--detail-text);
-  font-size: 16px;
-  line-height: 1.7;
-}
-
-.answer-grid {
+.review-answers {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px;
+  margin: 0;
 }
 
-.answer-item {
+.review-answers > div {
+  padding: 10px 12px;
+  border-radius: var(--learning-inset-radius);
+  background: var(--learning-inset);
+}
+
+.review-answers dt, .review-feedback dt {
+  color: var(--learning-muted);
+  font-size: 13px;
+}
+
+.review-answers dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+
+.review-feedback {
   display: grid;
   gap: 6px;
-  padding: 12px;
-  background: var(--detail-surface-soft);
-  border: 1px solid var(--detail-line);
+  margin: 12px 0 0;
 }
 
-.judge-feedback {
+.review-feedback > div {
   display: grid;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--detail-line);
-  background: var(--detail-surface-soft);
+  grid-template-columns: 6em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px;
 }
 
-.feedback-row {
-  display: grid;
-  gap: 8px;
-}
-
-.feedback-label {
-  color: var(--detail-text-faint);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.feedback-text {
+.review-feedback dd {
   margin: 0;
-  color: var(--detail-text);
-  font-size: 14px;
-  line-height: 1.7;
+  white-space: pre-wrap;
 }
 
-.feedback-tags {
+.review-feedback-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px;
 }
 
-.feedback-tag {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.feedback-tag-positive {
-  border-color: rgba(34, 197, 94, 0.16);
-  background: rgba(34, 197, 94, 0.1);
-  color: #15803d;
-}
-
-.feedback-tag-warning {
-  border-color: rgba(245, 158, 11, 0.2);
-  background: rgba(245, 158, 11, 0.1);
-  color: #b45309;
-}
-
-.answer-value {
-  color: var(--detail-text);
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.answer-value.wrong {
-  color: #b91c1c;
-}
-
-.answer-value.partial {
-  color: #b45309;
-}
-
-.answer-value.pending {
-  color: #2563eb;
-}
-
-.answer-value.correct {
-  color: #15803d;
-}
-
-.practice-detail-page.is-dark .answer-value.wrong {
-  color: #fca5a5;
-}
-
-.practice-detail-page.is-dark .answer-value.partial {
-  color: #fcd34d;
-}
-
-.practice-detail-page.is-dark .answer-value.pending {
-  color: #93c5fd;
-}
-
-.practice-detail-page.is-dark .answer-value.correct {
-  color: #86efac;
-}
-
-.practice-detail-page.is-dark .feedback-tag-positive {
-  color: #86efac;
-}
-
-.practice-detail-page.is-dark .feedback-tag-warning {
-  color: #fcd34d;
-}
-
-.note-item,
-.insight-item {
-  display: grid;
-  gap: 6px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--detail-line);
-}
-
-.note-item:last-child,
-.insight-item:last-child {
-  border-bottom: none;
-}
-
-.note-value,
-.insight-value {
-  color: var(--detail-text);
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-@media (max-width: 1080px) {
-  .main-content {
-    padding: 94px 16px 28px;
+@media (max-width: 560px) {
+  .detail-summary .learning-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .container {
-    padding: 0 16px;
+  .detail-summary .learning-summary > div {
+    padding-inline: 10px;
+    border-inline-start: 1px solid var(--learning-line);
   }
 
-  .summary-strip,
-  .content-grid {
-    grid-template-columns: 1fr;
+  .detail-summary .learning-summary > div:nth-child(3n+1) {
+    border-inline-start: 0;
   }
 
-  .summary-unit {
-    border-right: none;
-    border-bottom: 1px solid var(--detail-line);
-  }
-
-  .summary-unit:last-child {
-    border-bottom: none;
-  }
-}
-
-@media (max-width: 768px) {
-  .hero-panel,
-  .panel-head,
-  .question-head {
-    flex-direction: column;
-    align-items: start;
-  }
-
-  .answer-grid {
-    grid-template-columns: 1fr;
+  .review-answers {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

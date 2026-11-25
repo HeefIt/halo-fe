@@ -28,11 +28,11 @@
           </div>
 
           <div class="title-input">
-            <input 
-              v-model="article.title" 
-              type="text" 
-              placeholder="输入标题"
-              maxlength="100"
+            <input
+                v-model="article.title"
+                type="text"
+                placeholder="输入标题"
+                maxlength="100"
             />
           </div>
         </section>
@@ -47,11 +47,11 @@
           </div>
 
           <div class="summary-input">
-            <textarea 
-              v-model="article.summary" 
-              placeholder="输入摘要"
-              rows="3"
-              maxlength="300"
+            <textarea
+                v-model="article.summary"
+                placeholder="输入摘要"
+                rows="3"
+                maxlength="300"
             ></textarea>
           </div>
         </section>
@@ -63,9 +63,9 @@
 
           <div class="content-editor">
             <RichTextEditor
-              v-model="article.content"
-              :height="720"
-              placeholder="开始写正文"
+                v-model="article.content"
+                :height="720"
+                placeholder="开始写正文"
             />
           </div>
         </section>
@@ -94,31 +94,33 @@
           </div>
         </div>
 
-        <div class="sidebar-section">
+        <div ref="categorySection" class="sidebar-section">
           <h3 class="section-title">分类</h3>
-          <select
-            ref="categorySelectRef"
-            v-model="article.categoryId"
-            class="select-input"
-            @change="handleCategoryChange"
+          <HaloSelect
+              ref="categorySelectRef"
+              v-model="article.categoryId"
+              nullable
+              aria-label="文章分类"
+              @change="handleCategoryChange"
           >
-            <option :value="null">请选择分类</option>
-            <option v-for="category in categories" :key="category.id" :value="category.id">
-              {{ category.categoryName }}
-            </option>
-          </select>
-          <p v-if="publishValidation.categoryId" class="field-hint field-hint--error">{{ publishValidation.categoryId }}</p>
+            <el-option value="" label="请选择分类"/>
+            <el-option v-for="category in categories" :key="category.id" :value="category.id"
+                       :label="category.categoryName"/>
+          </HaloSelect>
+          <p v-if="publishValidation.categoryId" class="field-hint field-hint--error">{{
+              publishValidation.categoryId
+            }}</p>
         </div>
 
         <div class="sidebar-section">
           <h3 class="section-title">标签</h3>
           <div class="tag-selector">
-            <span 
-              v-for="tag in tags" 
-              :key="tag.id"
-              class="tag-option"
-              :class="{ selected: selectedTagIds.includes(tag.id) }"
-              @click="toggleTag(tag.id)"
+            <span
+                v-for="tag in tags"
+                :key="tag.id"
+                class="tag-option"
+                :class="{ selected: selectedTagIds.includes(tag.id) }"
+                @click="toggleTag(tag.id)"
             >
               {{ tag.tagName }}
             </span>
@@ -129,7 +131,7 @@
           <h3 class="section-title">封面图片</h3>
           <div class="cover-upload">
             <div v-if="article.coverImage" class="cover-preview">
-              <img :src="article.coverImage" alt="封面预览" class="cover-preview-image" />
+              <img :src="article.coverImage" alt="封面预览" class="cover-preview-image"/>
             </div>
             <div v-else class="cover-empty">
               <span>上传一张封面，列表展示会更完整</span>
@@ -139,27 +141,27 @@
                 {{ coverUploading ? '上传中...' : '上传本地图片' }}
               </button>
               <button
-                v-if="article.coverImage"
-                class="btn-link-action"
-                type="button"
-                @click="clearCoverImage"
-                :disabled="coverUploading"
+                  v-if="article.coverImage"
+                  class="btn-link-action"
+                  type="button"
+                  @click="clearCoverImage"
+                  :disabled="coverUploading"
               >
                 移除封面
               </button>
             </div>
             <input
-              ref="coverInputRef"
-              type="file"
-              accept="image/*"
-              class="cover-file-input"
-              @change="handleCoverFileChange"
+                ref="coverInputRef"
+                type="file"
+                accept="image/*"
+                class="cover-file-input"
+                @change="handleCoverFileChange"
             />
-            <input 
-              v-model="article.coverImage" 
-              type="text" 
-              placeholder="也可以直接粘贴图片地址"
-              class="input-field"
+            <input
+                v-model="article.coverImage"
+                type="text"
+                placeholder="也可以直接粘贴图片地址"
+                class="input-field"
             />
             <p class="field-hint">支持 JPG、PNG、WebP。上传后会自动回填封面地址。</p>
           </div>
@@ -168,20 +170,20 @@
         <div class="sidebar-section">
           <h3 class="section-title">关联题目</h3>
           <div class="subject-input">
-            <input 
-              v-model="subjectIdInput"
-              type="text" 
-              placeholder="输入题目 ID"
-              class="input-field"
-              @keyup.enter="addSubject"
+            <input
+                v-model="subjectIdInput"
+                type="text"
+                placeholder="输入题目 ID"
+                class="input-field"
+                @keyup.enter="addSubject"
             />
             <button class="btn-add" @click="addSubject">添加</button>
           </div>
           <div class="subject-list">
-            <span 
-              v-for="id in article.relatedSubjectIds" 
-              :key="id" 
-              class="subject-tag"
+            <span
+                v-for="id in article.relatedSubjectIds"
+                :key="id"
+                class="subject-tag"
             >
               #{{ id }}
               <button class="remove-btn" @click="removeSubject(id)">×</button>
@@ -192,11 +194,11 @@
         <div class="sidebar-section">
           <h3 class="section-title">发布设置</h3>
           <label class="checkbox-label">
-            <input type="checkbox" v-model="article.isTop" :true-value="1" :false-value="0" />
+            <input type="checkbox" v-model="article.isTop" :true-value="1" :false-value="0"/>
             <span>置顶文章</span>
           </label>
           <label class="checkbox-label">
-            <input type="checkbox" v-model="article.allowComment" :true-value="1" :false-value="0" />
+            <input type="checkbox" v-model="article.allowComment" :true-value="1" :false-value="0"/>
             <span>允许评论</span>
           </label>
         </div>
@@ -206,14 +208,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useUserStore } from '@/stores/modules/user'
-import { blogApi } from '@/api/modules/blog'
-import { fileApi } from '@/api/modules/file'
-import { ElMessage } from 'element-plus'
+import HaloSelect from '@/components/HaloSelect.vue'
+import {ref, computed, onMounted} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
+import {useUserStore} from '@/stores/modules/user'
+import {blogApi} from '@/api/modules/blog'
+import {fileApi} from '@/api/modules/file'
+import {ElMessage} from 'element-plus'
 import RichTextEditor from '@/components/editor/RichTextEditor.vue'
-import { useSmartBack } from '@/composables/useSmartBack'
+import {useSmartBack} from '@/composables/useSmartBack'
 
 const route = useRoute()
 const router = useRouter()
@@ -221,7 +224,7 @@ const userStore = useUserStore()
 
 const isEdit = computed(() => !!route.params.id)
 const editFallback = computed(() => (isEdit.value ? `/blog/article/${route.params.id}` : '/blog'))
-const { backLabel, goBack } = useSmartBack(route, router, { fallback: editFallback.value })
+const {backLabel, goBack} = useSmartBack(route, router, {fallback: editFallback.value})
 
 const article = ref({
   title: '',
@@ -242,6 +245,7 @@ const selectedTagIds = ref([])
 const subjectIdInput = ref('')
 const coverInputRef = ref(null)
 const categorySelectRef = ref(null)
+const categorySection = ref(null)
 const coverUploading = ref(false)
 const publishValidation = ref({
   categoryId: ''
@@ -249,9 +253,9 @@ const publishValidation = ref({
 
 const plainContent = computed(() => {
   return String(article.value.content || '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
 })
 
 const contentLength = computed(() => plainContent.value.length)
@@ -348,7 +352,7 @@ const validatePublishArticle = () => {
 
   if (!article.value.categoryId) {
     publishValidation.value.categoryId = '发布前请选择文章分类'
-    categorySelectRef.value?.scrollIntoView({
+    categorySection.value?.scrollIntoView({
       behavior: 'smooth',
       block: 'center'
     })
@@ -374,7 +378,7 @@ const saveDraft = async () => {
 
   article.value.status = 0
   article.value.tagIds = selectedTagIds.value
-  
+
   try {
     if (isEdit.value) {
       await blogApi.updateArticle(route.params.id, article.value)
@@ -483,10 +487,9 @@ onMounted(async () => {
 <style scoped>
 .blog-write {
   min-height: 100vh;
-  background:
-    radial-gradient(circle at top left, rgba(23, 78, 166, 0.06), transparent 24%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.24), transparent 18%),
-    var(--app-bg);
+  background: radial-gradient(circle at top left, rgba(23, 78, 166, 0.06), transparent 24%),
+  linear-gradient(180deg, rgba(255, 255, 255, 0.24), transparent 18%),
+  var(--app-bg);
 }
 
 .write-header {
@@ -792,18 +795,6 @@ onMounted(async () => {
   font-size: 18px;
   font-weight: 700;
   color: var(--text-1);
-}
-
-.select-input {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 14px;
-  font-size: 14px;
-  color: var(--text-1);
-  background: var(--internal-panel-bg-alt);
-  border: 1px solid var(--internal-panel-border);
-  border-radius: 10px;
-  outline: none;
 }
 
 .input-field {

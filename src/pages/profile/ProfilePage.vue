@@ -3,13 +3,13 @@
     <header class="profile-header">
       <div class="profile-header-title">
         <button type="button" class="quiet-action" @click="router.back()">
-          <ArrowLeft aria-hidden="true" />
+          <ArrowLeft aria-hidden="true"/>
           返回
         </button>
         <h1>个人中心</h1>
       </div>
       <RouterLink class="quiet-action" to="/home">
-        <House aria-hidden="true" />
+        <House aria-hidden="true"/>
         首页
       </RouterLink>
     </header>
@@ -17,13 +17,13 @@
     <main class="profile-main">
       <section class="profile-identity" aria-label="个人资料">
         <button
-          v-if="userStore.userAvatar"
-          type="button"
-          class="profile-avatar"
-          aria-label="预览头像"
-          @click="imagePreviewVisible = true"
+            v-if="userStore.userAvatar"
+            type="button"
+            class="profile-avatar"
+            aria-label="预览头像"
+            @click="imagePreviewVisible = true"
         >
-          <img :src="userStore.userAvatar" alt="" />
+          <img :src="userStore.userAvatar" alt=""/>
         </button>
         <span v-else class="profile-avatar" aria-hidden="true">{{ avatarText }}</span>
 
@@ -37,7 +37,7 @@
         </div>
 
         <button type="button" class="outline-action edit-profile" @click="openProfileEditor">
-          <Edit aria-hidden="true" />
+          <Edit aria-hidden="true"/>
           编辑资料
         </button>
       </section>
@@ -45,15 +45,17 @@
       <div class="profile-surface">
         <nav class="profile-tabs" aria-label="个人中心内容">
           <button
-            type="button"
-            :aria-pressed="activeTab === 'overview'"
-            @click="activeTab = 'overview'"
-          >学习与创作</button>
+              type="button"
+              :aria-pressed="activeTab === 'overview'"
+              @click="activeTab = 'overview'"
+          >学习与创作
+          </button>
           <button
-            type="button"
-            :aria-pressed="activeTab === 'settings'"
-            @click="activeTab = 'settings'"
-          >账号设置</button>
+              type="button"
+              :aria-pressed="activeTab === 'settings'"
+              @click="activeTab = 'settings'"
+          >账号设置
+          </button>
         </nav>
 
         <div v-if="activeTab === 'overview'" class="profile-content">
@@ -101,7 +103,9 @@
                 <RouterLink class="profile-list-row" :to="`/practice-history/${record.id}`">
                   <span class="row-title">{{ record.title }}</span>
                   <span class="row-meta practice-meta">
-                    <span :class="{ 'record-completed': record.completed }">{{ record.completed ? '已完成' : '进行中' }}</span>
+                    <span :class="{ 'record-completed': record.completed }">{{
+                        record.completed ? '已完成' : '进行中'
+                      }}</span>
                     <span>正确率 {{ record.accuracy }}</span>
                     <time v-if="record.date" :datetime="record.date">{{ formatDate(record.date) }}</time>
                   </span>
@@ -136,7 +140,10 @@
               <li v-for="article in sections.articles.data.items" :key="article.id">
                 <RouterLink class="profile-list-row" :to="`/blog/article/${article.id}`">
                   <span class="row-title">{{ article.title }}</span>
-                  <time v-if="article.date" class="row-meta" :datetime="article.date">{{ formatDate(article.date) }}</time>
+                  <time v-if="article.date" class="row-meta" :datetime="article.date">{{
+                      formatDate(article.date)
+                    }}
+                  </time>
                 </RouterLink>
               </li>
             </ul>
@@ -148,32 +155,36 @@
           <section class="settings-section" aria-labelledby="edit-title">
             <div class="section-heading settings-heading">
               <h2 id="edit-title" class="section-title">个人资料</h2>
-              <button type="button" class="outline-action" :disabled="uploadingAvatar || savingProfile" @click="avatarInput?.click()">
-                <Picture aria-hidden="true" />
+              <button type="button" class="outline-action" :disabled="uploadingAvatar || savingProfile"
+                      @click="avatarInput?.click()">
+                <Picture aria-hidden="true"/>
                 {{ uploadingAvatar ? '上传中…' : '更换头像' }}
               </button>
-              <input ref="avatarInput" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden @change="uploadAvatar" />
+              <input ref="avatarInput" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden
+                     @change="uploadAvatar"/>
             </div>
             <form class="settings-form" @submit.prevent="saveProfile">
               <label class="field">
                 <span>昵称</span>
-                <input ref="nicknameInput" v-model.trim="settingsForm.nickName" maxlength="20" autocomplete="nickname" required />
+                <input ref="nicknameInput" v-model.trim="settingsForm.nickName" maxlength="20" autocomplete="nickname"
+                       required/>
               </label>
               <label class="field">
                 <span>手机号</span>
-                <input v-model.trim="settingsForm.phone" type="tel" maxlength="20" autocomplete="tel" />
+                <input v-model.trim="settingsForm.phone" type="tel" maxlength="20" autocomplete="tel"/>
               </label>
               <label class="field">
                 <span>性别</span>
-                <select v-model="settingsForm.sex">
-                  <option :value="null">未设置</option>
-                  <option :value="1">男</option>
-                  <option :value="2">女</option>
-                </select>
+                <HaloSelect v-model="settingsForm.sex" nullable aria-label="性别">
+                  <el-option value="" label="未设置"/>
+                  <el-option :value="1" label="男"/>
+                  <el-option :value="2" label="女"/>
+                </HaloSelect>
               </label>
               <label class="field field-wide">
                 <span>个人简介</span>
-                <textarea v-model.trim="settingsForm.introduce" maxlength="160" rows="3" placeholder="介绍一下你的学习方向或近期目标" />
+                <textarea v-model.trim="settingsForm.introduce" maxlength="160" rows="3"
+                          placeholder="介绍一下你的学习方向或近期目标"/>
               </label>
               <div class="form-actions">
                 <button type="submit" class="primary-action" :disabled="savingProfile || uploadingAvatar">
@@ -197,12 +208,13 @@
             <h2 id="appearance-title" class="section-title">外观</h2>
             <div class="theme-options" role="group" aria-label="主题模式">
               <button
-                v-for="option in themeOptions"
-                :key="option.value"
-                type="button"
-                :aria-pressed="themeStore.themePreference === option.value"
-                @click="themeStore.setThemePreference(option.value)"
-              >{{ option.label }}</button>
+                  v-for="option in themeOptions"
+                  :key="option.value"
+                  type="button"
+                  :aria-pressed="themeStore.themePreference === option.value"
+                  @click="themeStore.setThemePreference(option.value)"
+              >{{ option.label }}
+              </button>
             </div>
           </section>
         </div>
@@ -210,26 +222,27 @@
     </main>
 
     <el-dialog v-model="imagePreviewVisible" title="头像预览" width="min(420px, calc(100vw - 32px))">
-      <img v-if="userStore.userAvatar" :src="userStore.userAvatar" :alt="`${displayName}的头像`" class="preview-image" />
+      <img v-if="userStore.userAvatar" :src="userStore.userAvatar" :alt="`${displayName}的头像`" class="preview-image"/>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
-import { ArrowLeft, Edit, House, Picture } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import { blogApi } from '@/api/modules/blog'
-import { fileApi } from '@/api/modules/file'
-import { getPracticeSessionPage } from '@/api/modules/question/practiceSession'
+import HaloSelect from '@/components/HaloSelect.vue'
+import {computed, nextTick, onMounted, reactive, ref} from 'vue'
+import {RouterLink, useRouter} from 'vue-router'
+import {ArrowLeft, Edit, House, Picture} from '@element-plus/icons-vue'
+import {ElMessage} from 'element-plus'
+import {blogApi} from '@/api/modules/blog'
+import {fileApi} from '@/api/modules/file'
+import {getPracticeSessionPage} from '@/api/modules/question/practiceSession'
 import {
   getAttemptedProblemsCount,
   getDailyStatistics,
   getSolvedProblemsCount
 } from '@/api/modules/question/subject'
-import { useThemeStore } from '@/stores/modules/theme'
-import { useUserStore } from '@/stores/modules/user'
+import {useThemeStore} from '@/stores/modules/theme'
+import {useUserStore} from '@/stores/modules/user'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -243,10 +256,10 @@ const nicknameInput = ref(null)
 const avatarInput = ref(null)
 
 const sections = reactive({
-  totals: { loading: true, error: false, data: null },
-  today: { loading: true, error: false, data: null },
-  practice: { loading: true, error: false, data: null },
-  articles: { loading: true, error: false, data: null }
+  totals: {loading: true, error: false, data: null},
+  today: {loading: true, error: false, data: null},
+  practice: {loading: true, error: false, data: null},
+  articles: {loading: true, error: false, data: null}
 })
 
 const currentUser = computed(() => userStore.userInfo || {})
@@ -254,22 +267,22 @@ const displayName = computed(() => currentUser.value.nickName || currentUser.val
 const avatarText = computed(() => Array.from(displayName.value)[0]?.toUpperCase() || '学')
 const myArticlesRoute = computed(() => ({
   path: '/blog/list',
-  query: { authorId: currentUser.value.id, authorName: displayName.value, back: '/profile' }
+  query: {authorId: currentUser.value.id, authorName: displayName.value, back: '/profile'}
 }))
 const accountDetails = computed(() => [
-  { label: '用户名', value: currentUser.value.userName || '未设置' },
-  { label: '邮箱', value: currentUser.value.email || '未绑定' },
-  { label: '用户 ID', value: currentUser.value.id || '—' },
-  { label: '账号状态', value: !currentUser.value.id ? '—' : Number(currentUser.value.status) === 1 ? '已禁用' : '正常' },
-  { label: '注册时间', value: formatDateTime(currentUser.value.createdTime) },
-  { label: '最近更新', value: formatDateTime(currentUser.value.updateTime) }
+  {label: '用户名', value: currentUser.value.userName || '未设置'},
+  {label: '邮箱', value: currentUser.value.email || '未绑定'},
+  {label: '用户 ID', value: currentUser.value.id || '—'},
+  {label: '账号状态', value: !currentUser.value.id ? '—' : Number(currentUser.value.status) === 1 ? '已禁用' : '正常'},
+  {label: '注册时间', value: formatDateTime(currentUser.value.createdTime)},
+  {label: '最近更新', value: formatDateTime(currentUser.value.updateTime)}
 ])
 const themeOptions = [
-  { value: 'light', label: '浅色' },
-  { value: 'dark', label: '深色' },
-  { value: 'system', label: '跟随系统' }
+  {value: 'light', label: '浅色'},
+  {value: 'dark', label: '深色'},
+  {value: 'system', label: '跟随系统'}
 ]
-const settingsForm = reactive({ nickName: '', phone: '', sex: null, introduce: '' })
+const settingsForm = reactive({nickName: '', phone: '', sex: null, introduce: ''})
 
 const openProfileEditor = async () => {
   activeTab.value = 'settings'
@@ -309,7 +322,7 @@ const uploadAvatar = async (event) => {
       ElMessage.error(response?.message || '头像上传失败')
       return
     }
-    const saved = await userStore.updateUserInfo({ id: userId, avatar })
+    const saved = await userStore.updateUserInfo({id: userId, avatar})
     if (saved) await userStore.getUserInfo(userId)
   } catch (error) {
     console.error('头像上传失败:', error)
@@ -333,7 +346,7 @@ const saveProfile = async () => {
   const userId = currentUser.value.id
   savingProfile.value = true
   try {
-    const saved = await userStore.updateUserInfo({ id: userId, ...settingsForm })
+    const saved = await userStore.updateUserInfo({id: userId, ...settingsForm})
     if (saved) {
       await userStore.getUserInfo(userId)
       syncSettingsForm()
@@ -386,10 +399,10 @@ const fetchToday = () => loadSection(sections.today, async (userId) => {
 })
 
 const fetchPracticeRecords = () => loadSection(sections.practice, async () => {
-  const page = expectData(await getPracticeSessionPage({ pageNo: 1, pageSize: 3 }))
+  const page = expectData(await getPracticeSessionPage({pageNo: 1, pageSize: 3}))
   return (page?.result || []).map((record) => {
     const subjectType = Number(record.subjectType)
-    const subjectName = { 1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题' }[subjectType]
+    const subjectName = {1: '单选题', 2: '多选题', 3: '判断题', 4: '简答题'}[subjectType]
     const title = subjectName ? `${subjectName}专项练习` : '混合练习'
     return {
       id: record.id,
@@ -402,7 +415,7 @@ const fetchPracticeRecords = () => loadSection(sections.practice, async () => {
 })
 
 const fetchBlogArticles = () => loadSection(sections.articles, async (userId) => {
-  const page = expectData(await blogApi.getArticlePage({ pageNum: 1, pageSize: 3, authorId: userId }))
+  const page = expectData(await blogApi.getArticlePage({pageNum: 1, pageSize: 3, authorId: userId}))
   return {
     total: page?.total ?? 0,
     items: (page?.result || []).map((article) => ({
@@ -415,7 +428,7 @@ const fetchBlogArticles = () => loadSection(sections.articles, async (userId) =>
 
 function formatAccuracy(value, maximumFractionDigits = 0) {
   if (value == null || value === '' || !Number.isFinite(Number(value))) return '—'
-  return `${Number(value).toLocaleString('zh-CN', { maximumFractionDigits })}%`
+  return `${Number(value).toLocaleString('zh-CN', {maximumFractionDigits})}%`
 }
 
 function formatDate(value) {

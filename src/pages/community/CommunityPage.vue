@@ -1,6 +1,6 @@
 <template>
   <div class="community-page app-shell app-shell--internal" :class="{ 'is-dark': themeStore.isDark }">
-    <Header />
+    <Header/>
 
     <main class="community-main">
       <section class="community-hero" aria-labelledby="community-page-title">
@@ -44,11 +44,11 @@
 
           <div class="circle-rail__list">
             <button
-              type="button"
-              class="circle-link circle-link--all"
-              :class="{ active: selectedCircleId === 'all' }"
-              :aria-pressed="selectedCircleId === 'all'"
-              @click="switchCircle('all')"
+                type="button"
+                class="circle-link circle-link--all"
+                :class="{ active: selectedCircleId === 'all' }"
+                :aria-pressed="selectedCircleId === 'all'"
+                @click="switchCircle('all')"
             >
               <span class="circle-link__marker circle-link__marker--all">✦</span>
               <span class="circle-link__body">
@@ -58,20 +58,20 @@
             </button>
 
             <button
-              v-for="circle in circles"
-              :key="circle.id"
-              type="button"
-              class="circle-link"
-              :class="{ active: String(selectedCircleId) === String(circle.id) }"
-              :aria-pressed="String(selectedCircleId) === String(circle.id)"
-              @click="switchCircle(circle.id)"
+                v-for="circle in circles"
+                :key="circle.id"
+                type="button"
+                class="circle-link"
+                :class="{ active: String(selectedCircleId) === String(circle.id) }"
+                :aria-pressed="String(selectedCircleId) === String(circle.id)"
+                @click="switchCircle(circle.id)"
             >
               <span class="circle-link__marker" :class="{ 'is-image': isCircleImage(circle.icon) }">
                 <img
-                  v-if="isCircleImage(circle.icon)"
-                  :src="circle.icon"
-                  :alt="circle.circleName"
-                  class="circle-link__image"
+                    v-if="isCircleImage(circle.icon)"
+                    :src="circle.icon"
+                    :alt="circle.circleName"
+                    class="circle-link__image"
                 />
                 <span v-else>{{ getCircleVisualText(circle.icon, circle.circleName) }}</span>
               </span>
@@ -86,18 +86,19 @@
 
         <section class="community-stream" aria-label="社区动态">
           <el-dialog
-            v-model="composerOpen"
-            class="composer-dialog"
-            title="发布动态"
-            width="min(720px, calc(100% - 32px))"
-            align-center
-            :close-on-click-modal="false"
-            :close-on-press-escape="!composerBusy"
-            :show-close="!composerBusy"
+              v-model="composerOpen"
+              class="composer-dialog"
+              title="发布动态"
+              width="min(720px, calc(100% - 32px))"
+              align-center
+              :close-on-click-modal="false"
+              :close-on-press-escape="!composerBusy"
+              :show-close="!composerBusy"
           >
             <div class="composer-card__head">
               <button type="button" class="composer-user" aria-label="查看我的资料" @click="goToOwnProfile">
-                <img v-if="userStore.userAvatar" :src="userStore.userAvatar" :alt="userStore.userName" class="avatar-image" />
+                <img v-if="userStore.userAvatar" :src="userStore.userAvatar" :alt="userStore.userName"
+                     class="avatar-image"/>
                 <span v-else class="avatar-fallback">{{ currentUserInitial }}</span>
               </button>
 
@@ -114,19 +115,19 @@
 
             <div ref="composerCirclePickerRef" class="composer-circle-picker" aria-label="选择发布圈子">
               <button
-                v-for="circle in circles"
-                :key="`composer-${circle.id}`"
-                type="button"
-                class="composer-circle"
-                :class="{ active: String(momentForm.circleId || '') === String(circle.id || '') }"
-                @click="selectComposerCircle(circle.id)"
+                  v-for="circle in circles"
+                  :key="`composer-${circle.id}`"
+                  type="button"
+                  class="composer-circle"
+                  :class="{ active: String(momentForm.circleId || '') === String(circle.id || '') }"
+                  @click="selectComposerCircle(circle.id)"
               >
                 <span class="composer-circle__visual" :class="{ 'is-image': isCircleImage(circle.icon) }">
                   <img
-                    v-if="isCircleImage(circle.icon)"
-                    :src="circle.icon"
-                    :alt="circle.circleName"
-                    class="composer-circle__image"
+                      v-if="isCircleImage(circle.icon)"
+                      :src="circle.icon"
+                      :alt="circle.circleName"
+                      class="composer-circle__image"
                   />
                   <span v-else>{{ getCircleVisualText(circle.icon, circle.circleName) }}</span>
                 </span>
@@ -135,19 +136,20 @@
             </div>
 
             <textarea
-              v-model.trim="momentForm.content"
-              class="composer-input"
-              rows="4"
-              maxlength="1200"
-              aria-label="动态内容"
-              :readonly="postingMoment"
-              placeholder="分享一个问题、一个发现，或最近解决的 Bug..."
+                v-model.trim="momentForm.content"
+                class="composer-input"
+                rows="4"
+                maxlength="1200"
+                aria-label="动态内容"
+                :readonly="postingMoment"
+                placeholder="分享一个问题、一个发现，或最近解决的 Bug..."
             ></textarea>
 
             <div v-if="momentForm.pictures.length" class="upload-grid">
               <div v-for="(picture, index) in momentForm.pictures" :key="`${picture}-${index}`" class="upload-card">
-                <img :src="picture" alt="已上传的动态图片" />
-                <button type="button" class="upload-remove" aria-label="移除图片" @click="removePicture(index)">×</button>
+                <img :src="picture" alt="已上传的动态图片"/>
+                <button type="button" class="upload-remove" aria-label="移除图片" @click="removePicture(index)">×
+                </button>
               </div>
             </div>
 
@@ -169,17 +171,17 @@
             <div class="feed-search">
               <span class="feed-search__icon" aria-hidden="true">⌕</span>
               <input
-                v-model="postSearchQuery"
-                type="search"
-                placeholder="搜索帖子、话题或作者"
-                @keyup.enter="handlePostSearch"
+                  v-model="postSearchQuery"
+                  type="search"
+                  placeholder="搜索帖子、话题或作者"
+                  @keyup.enter="handlePostSearch"
               />
               <button
-                v-if="postSearchQuery"
-                type="button"
-                class="feed-search__clear"
-                aria-label="清除搜索"
-                @click="clearPostSearch"
+                  v-if="postSearchQuery"
+                  type="button"
+                  class="feed-search__clear"
+                  aria-label="清除搜索"
+                  @click="clearPostSearch"
               >
                 ×
               </button>
@@ -212,8 +214,11 @@
 
                 <div class="moment-head">
                   <div class="moment-author">
-                    <button type="button" class="author-link" :aria-label="`查看 ${moment.author?.nickName || '用户'} 的资料`" @click="goToUser(moment.author?.userId)">
-                      <img v-if="moment.author?.avatar" :src="moment.author.avatar" :alt="moment.author?.nickName" class="avatar-image" />
+                    <button type="button" class="author-link"
+                            :aria-label="`查看 ${moment.author?.nickName || '用户'} 的资料`"
+                            @click="goToUser(moment.author?.userId)">
+                      <img v-if="moment.author?.avatar" :src="moment.author.avatar" :alt="moment.author?.nickName"
+                           class="avatar-image"/>
                       <span v-else class="avatar-fallback">{{ getAuthorInitial(moment.author) }}</span>
                     </button>
                     <div class="moment-meta">
@@ -233,10 +238,10 @@
                   </div>
 
                   <button
-                    v-if="moment.ownedByCurrentUser"
-                    type="button"
-                    class="delete-btn"
-                    @click.stop="handleDeleteMoment(moment)"
+                      v-if="moment.ownedByCurrentUser"
+                      type="button"
+                      class="delete-btn"
+                      @click.stop="handleDeleteMoment(moment)"
                   >
                     删除
                   </button>
@@ -246,23 +251,23 @@
                   <p class="moment-content">{{ moment.content || `分享了 ${moment.pictures?.length || 1} 张图片` }}</p>
 
                   <div
-                    v-if="moment.pictures?.length"
-                    class="moment-media"
-                    :class="getMomentMediaClass(getPreviewPictures(moment).length)"
+                      v-if="moment.pictures?.length"
+                      class="moment-media"
+                      :class="getMomentMediaClass(getPreviewPictures(moment).length)"
                   >
                     <div
-                      v-for="(picture, index) in getPreviewPictures(moment)"
-                      :key="`${moment.id}-${index}`"
-                      class="moment-media__item"
+                        v-for="(picture, index) in getPreviewPictures(moment)"
+                        :key="`${moment.id}-${index}`"
+                        class="moment-media__item"
                     >
                       <img
-                        :src="picture"
-                        :alt="`${moment.author?.nickName || '用户'} 的动态图片`"
-                        class="moment-media__image"
+                          :src="picture"
+                          :alt="`${moment.author?.nickName || '用户'} 的动态图片`"
+                          class="moment-media__image"
                       />
                       <span
-                        v-if="getHiddenImageCount(moment) > 0 && index === getPreviewPictures(moment).length - 1"
-                        class="moment-media__more"
+                          v-if="getHiddenImageCount(moment) > 0 && index === getPreviewPictures(moment).length - 1"
+                          class="moment-media__more"
                       >
                         +{{ getHiddenImageCount(moment) }}
                       </span>
@@ -282,7 +287,8 @@
               </article>
 
               <div class="feed-loadmore">
-                <button type="button" class="loadmore-btn" :disabled="loadingMore || !hasMore" @click="loadMoments(false)">
+                <button type="button" class="loadmore-btn" :disabled="loadingMore || !hasMore"
+                        @click="loadMoments(false)">
                   {{ hasMore ? (loadingMore ? '加载中...' : '继续查看更多') : '已经到底了' }}
                 </button>
               </div>
@@ -292,7 +298,8 @@
               <span class="feed-state__sticker">✎</span>
               <strong>这里还没有动态</strong>
               <span>发第一条，让这个圈子热闹起来。</span>
-              <button type="button" class="empty-action" aria-haspopup="dialog" @click="composerOpen = true">去发一条</button>
+              <button type="button" class="empty-action" aria-haspopup="dialog" @click="composerOpen = true">去发一条
+              </button>
             </div>
           </section>
         </section>
@@ -308,20 +315,20 @@
 
             <div class="hot-list">
               <button
-                v-for="(circle, index) in recommendedCircles"
-                :key="`highlight-${circle.id}`"
-                type="button"
-                class="hot-item"
-                :class="{ active: String(selectedCircleId) === String(circle.id) }"
-                @click="switchCircle(circle.id)"
+                  v-for="(circle, index) in recommendedCircles"
+                  :key="`highlight-${circle.id}`"
+                  type="button"
+                  class="hot-item"
+                  :class="{ active: String(selectedCircleId) === String(circle.id) }"
+                  @click="switchCircle(circle.id)"
               >
                 <span class="hot-item__rank">0{{ index + 1 }}</span>
                 <span class="hot-item__visual" :class="{ 'is-image': isCircleImage(circle.icon) }">
                   <img
-                    v-if="isCircleImage(circle.icon)"
-                    :src="circle.icon"
-                    :alt="circle.circleName"
-                    class="hot-item__image"
+                      v-if="isCircleImage(circle.icon)"
+                      :src="circle.icon"
+                      :alt="circle.circleName"
+                      class="hot-item__image"
                   />
                   <span v-else>{{ getCircleVisualText(circle.icon, circle.circleName) }}</span>
                 </span>
@@ -344,11 +351,11 @@
 
             <div v-if="hotTopics.length" class="topic-list">
               <button
-                v-for="topic in hotTopics"
-                :key="`topic-${topic.id}`"
-                type="button"
-                class="topic-item"
-                @click="goToDetail(topic.id)"
+                  v-for="topic in hotTopics"
+                  :key="`topic-${topic.id}`"
+                  type="button"
+                  class="topic-item"
+                  @click="goToDetail(topic.id)"
               >
                 <span class="topic-item__circle">{{ topic.circleName || '默认圈子' }}</span>
                 <strong>{{ getMomentSummary(topic) }}</strong>
@@ -365,15 +372,16 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElLoading, ElMessage, ElMessageBox } from 'element-plus'
+import {inject, computed, onMounted, reactive, ref} from 'vue'
+import {useRouter} from 'vue-router'
+import {ElLoading, ElMessage} from 'element-plus'
 import Header from '@/layouts/AppHeader.vue'
-import { useThemeStore } from '@/stores/modules/theme'
-import { useUserStore } from '@/stores/modules/user'
-import { shareApi } from '@/api/modules/share'
-import { fileApi } from '@/api/modules/file'
+import {useThemeStore} from '@/stores/modules/theme'
+import {useUserStore} from '@/stores/modules/user'
+import {shareApi} from '@/api/modules/share'
+import {fileApi} from '@/api/modules/file'
 
+const confirmAction = inject('haloConfirm')
 const router = useRouter()
 const themeStore = useThemeStore()
 const userStore = useUserStore()
@@ -411,10 +419,10 @@ const composerBusy = computed(() => postingMoment.value || uploadingImage.value)
 const visibleMomentText = computed(() => `${momentList.value.length} 条动态正在显示`)
 const activeAuthorCount = computed(() => {
   const authorIds = new Set(
-    momentList.value
-      .map(item => item.author?.userId)
-      .filter(Boolean)
-      .map(item => String(item))
+      momentList.value
+          .map(item => item.author?.userId)
+          .filter(Boolean)
+          .map(item => String(item))
   )
   return authorIds.size
 })
@@ -439,22 +447,22 @@ const getCircleVisibleCount = (circleId) => {
 
 const recommendedCircles = computed(() => {
   return [...circles.value]
-    .sort((prev, next) => {
-      const prevActive = String(prev.id) === String(selectedCircleId.value) ? 1 : 0
-      const nextActive = String(next.id) === String(selectedCircleId.value) ? 1 : 0
-      if (prevActive !== nextActive) {
-        return nextActive - prevActive
-      }
+      .sort((prev, next) => {
+        const prevActive = String(prev.id) === String(selectedCircleId.value) ? 1 : 0
+        const nextActive = String(next.id) === String(selectedCircleId.value) ? 1 : 0
+        if (prevActive !== nextActive) {
+          return nextActive - prevActive
+        }
 
-      const nextCount = getCircleVisibleCount(next.id)
-      const prevCount = getCircleVisibleCount(prev.id)
-      if (nextCount !== prevCount) {
-        return nextCount - prevCount
-      }
+        const nextCount = getCircleVisibleCount(next.id)
+        const prevCount = getCircleVisibleCount(prev.id)
+        if (nextCount !== prevCount) {
+          return nextCount - prevCount
+        }
 
-      return String(prev.id).localeCompare(String(next.id))
-    })
-    .slice(0, 5)
+        return String(prev.id).localeCompare(String(next.id))
+      })
+      .slice(0, 5)
 })
 
 const hotTopics = computed(() => momentList.value.slice(0, 3))
@@ -692,11 +700,13 @@ const submitMoment = async () => {
 
 const handleDeleteMoment = async (moment) => {
   try {
-    await ElMessageBox.confirm('确认删除这条动态吗？删除后评论也会一并隐藏。', '删除动态', {
-      type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消'
+    const confirmed = await confirmAction({
+      title: '删除这条动态？',
+      message: '这条动态下的评论也会一并隐藏。',
+      action: '删除动态',
+      danger: true
     })
+    if (!confirmed) return
 
     const response = await shareApi.deleteMoment(moment.id)
     if (response?.code !== 200) {
