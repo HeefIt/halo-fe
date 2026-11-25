@@ -176,7 +176,7 @@
               </div>
               <div v-else-if="aiAnalysisContent" class="ai-stream-shell">
                 <div v-if="aiAnalysisLoading" class="ai-stream-status">AI 正在持续输出...</div>
-                <div class="ai-content" v-html="formatAIAnalysisContent(aiAnalysisContent)"></div>
+                <div class="ai-content ai-markdown" v-html="aiAnalysisHtml"></div>
               </div>
               <div v-else class="ai-empty">
                 <p>{{ aiAnalysisError || '点击下方按钮获取 AI 智能解析' }}</p>
@@ -209,6 +209,7 @@ import { getSubjectInfo } from '@/api/modules/question/subject'
 import { startPracticeSession, submitPracticeAnswer } from '@/api/modules/question/practiceSession'
 import { analyzeSubjectWithAI, analyzeSubjectWithAIStream } from '@/api/modules/ai/practice'
 import { usePracticeStore } from '@/stores/modules/practice'
+import { renderAiMarkdown } from '@/utils/aiMarkdown'
 import Header from '@/layouts/AppHeader.vue'
 
 const route = useRoute()
@@ -219,6 +220,7 @@ const loading = ref(false)
 const showAnalysis = ref(false)
 const activeTab = ref('subject')
 const aiAnalysisContent = ref('')
+const aiAnalysisHtml = computed(() => renderAiMarkdown(aiAnalysisContent.value, { practiceAnalysis: true }))
 const aiAnalysisLoading = ref(false)
 const aiAnalysisError = ref('')
 
@@ -644,16 +646,6 @@ const analyzeWithAI = async () => {
     aiAnalysisAbortController = null
     flushAIAnalysisBuffer()
   }
-}
-
-const formatAIAnalysisContent = (content) => {
-  if (!content) return ''
-  return content
-    .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.*?)\*/g, '<em>$1</em>')
-    .replace(/`(.*?)`/g, '<code>$1</code>')
-    .replace(/\n/g, '<br>')
 }
 
 onMounted(() => {
@@ -1136,22 +1128,6 @@ onBeforeUnmount(() => {
   color: var(--color-accent);
   background: var(--color-accent-light);
   border-radius: var(--radius-sm);
-}
-
-.ai-content :deep(pre) {
-  background: var(--color-bg-subtle);
-  padding: var(--spacing-md);
-  border-radius: var(--radius-md);
-  overflow-x: auto;
-  margin: var(--spacing-md) 0;
-}
-
-.ai-content :deep(code) {
-  background: var(--color-bg-subtle);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
 }
 
 .ai-content :deep(strong) {
