@@ -129,14 +129,13 @@
               <span>讨论</span>
             </div>
             
-            <h1 class="hero-title animate-fade-up" style="animation-delay: 140ms">
-              <span class="title-line">按专题练习</span>
-              <span class="title-line hero-title__accent">回看作答记录</span>
-            </h1>
+            <h3 class="hero-title animate-fade-up" style="animation-delay: 140ms">
+              <span class="title-line">清泉奔快</span>
+              <span class="title-line hero-title__accent">不管青山碍</span>
+            </h3>
             
             <p class="hero-subtitle animate-fade-up" style="animation-delay: 220ms">
-              按分类和标签选择题目，查看判题结果和练习记录。
-              站内也提供技术博客、圈子讨论和 AI 练题助手。
+              有时候, 白纸一张更能呈现无尽可能 ---《帕特森》
             </p>
             
             <div class="hero-actions animate-fade-up" style="animation-delay: 300ms">
@@ -152,9 +151,9 @@
             </div>
 
             <ul class="hero-notes animate-fade-up" style="animation-delay: 380ms">
-              <li>题库支持单选、多选、判断和简答。</li>
-              <li>作答后可查看参考答案与 AI 解析。</li>
-              <li>可以在博客发布题解，在圈子里交流问题。</li>
+              <li>发现之旅不仅在于寻找新的风景，更在于拥有崭新的视野。--马赛尔·普鲁斯特</li>
+              <li>莺初解语，最是一年春好处。微雨如酥，草色遥看近却无。--苏轼</li>
+              <li>最困难的事情就是决定采取行动，剩下的仅仅就是坚忍不拔。-- 阿梅莉亚•埃尔哈特</li>
             </ul>
           </div>
 
@@ -163,6 +162,7 @@
             <div class="hero-stage__ring hero-stage__ring--outer"></div>
             <div class="hero-stage__ring hero-stage__ring--middle"></div>
             <div class="hero-stage__ring hero-stage__ring--inner"></div>
+            <HeroMeteor effect-id="landing-ring" />
 
             <div class="hero-stage__core">
               <span class="hero-stage__core-kicker">功能概览</span>
@@ -215,6 +215,7 @@
           <div class="features-grid" ref="featuresGridRef" @mousemove="handleFeaturesMouseMove" @mouseleave="handleFeaturesMouseLeave">
             <div class="feature-card animate-on-scroll" style="animation-delay: 100ms">
               <div class="feature-glow" :style="featureGlowStyle"></div>
+              <HeroMeteor effect-id="landing-question" variant="edge-top" />
               <div class="feature-icon">
                 <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                   <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
@@ -321,6 +322,7 @@
             
             <div class="showcase-visual">
               <div class="showcase-card">
+                <HeroMeteor effect-id="landing-sample" variant="edge-bottom" />
                 <div class="showcase-card-header">
                   <span class="showcase-badge badge-success">单选题</span>
                   <span class="showcase-badge badge-primary">接口设计</span>
@@ -513,6 +515,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import brandMark from '@/assets/brand/hcd-mark.svg'
+import HeroMeteor from './HeroMeteor.vue'
 
 const showAbout = ref(false)
 const showContact = ref(false)
@@ -1220,7 +1223,11 @@ onUnmounted(() => {
 }
 
 .hero-stage {
+  --hero-ring-inner: 270;
+  --hero-ring-middle: 400;
+  --hero-ring-outer: 520;
   position: relative;
+  min-width: 0;
   min-height: 640px;
   display: flex;
   align-items: center;
@@ -1238,29 +1245,25 @@ onUnmounted(() => {
 
 .hero-stage__ring {
   position: absolute;
+  width: calc(var(--ring-diameter) * 1px);
+  aspect-ratio: 1;
   border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 50%;
 }
 
 .hero-stage__ring--outer {
-  width: 520px;
-  height: 520px;
+  --ring-diameter: var(--hero-ring-outer);
   border-color: rgba(94, 234, 212, 0.16);
-  animation: hero-spin 28s linear infinite;
 }
 
 .hero-stage__ring--middle {
-  width: 400px;
-  height: 400px;
+  --ring-diameter: var(--hero-ring-middle);
   border-color: rgba(125, 211, 252, 0.18);
-  animation: hero-spin-reverse 22s linear infinite;
 }
 
 .hero-stage__ring--inner {
-  width: 270px;
-  height: 270px;
+  --ring-diameter: var(--hero-ring-inner);
   border-color: rgba(255, 255, 255, 0.12);
-  animation: hero-spin 16s linear infinite;
 }
 
 .hero-stage__core {
@@ -1406,24 +1409,6 @@ onUnmounted(() => {
   flex: 1;
   height: 1px;
   background: linear-gradient(90deg, rgba(148, 163, 184, 0.34), transparent);
-}
-
-@keyframes hero-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes hero-spin-reverse {
-  from {
-    transform: rotate(360deg);
-  }
-  to {
-    transform: rotate(0deg);
-  }
 }
 
 @keyframes hero-float {
@@ -1621,6 +1606,7 @@ onUnmounted(() => {
 }
 
 .showcase-card {
+  position: relative;
   width: 100%;
   max-width: 420px;
   padding: 28px;
@@ -2244,23 +2230,11 @@ onUnmounted(() => {
   }
 
   .hero-stage {
+    --hero-ring-inner: 176;
+    --hero-ring-middle: 260;
+    --hero-ring-outer: 340;
     min-height: 420px;
     margin-top: 10px;
-  }
-
-  .hero-stage__ring--outer {
-    width: 340px;
-    height: 340px;
-  }
-
-  .hero-stage__ring--middle {
-    width: 260px;
-    height: 260px;
-  }
-
-  .hero-stage__ring--inner {
-    width: 176px;
-    height: 176px;
   }
 
   .hero-stage__core {
