@@ -105,6 +105,10 @@
                 随问题附带当前题目 #{{ subjectContext.resourceId }}（不含标答）
               </label>
               <small v-else-if="subjectContext">题库权限已关闭，当前题目不会发送。</small>
+              <label class="partner-check partner-compose__permission">
+                <input v-model="includeCommunityContent" type="checkbox" :disabled="busy">
+                允许本轮查找站内博客和社区动态
+              </label>
               <textarea
                   ref="inputRef"
                   v-model="draft"
@@ -115,13 +119,45 @@
                   placeholder="例如：根据最近的练习，帮我选几道该复习的题。"
                   @keydown="handleComposerKey"
               ></textarea>
+              <details v-if="webQueryScope" class="partner-web" ref="webEditorRef">
+                <summary>联网查找公开资料 <span v-if="webQueryConfirmed" role="status">已确认本轮</span></summary>
+                <div class="partner-web__fields">
+                  <p id="study-web-help">
+                    只输入可公开的关键词。不会用你的问题、练习记录或会话历史填充。编辑问题或关键词后需重新确认。</p>
+                  <label for="study-web-terms">公开搜索关键词</label>
+                  <input id="study-web-terms" v-model="webTerms" type="text" autocomplete="off"
+                         class="ai-workbench__control" aria-describedby="study-web-help study-web-preview"
+                         :disabled="busy" @keydown.enter="preventWebFieldSubmit">
+                  <div id="study-web-preview" class="partner-web__preview">
+                    <template v-if="webQuery">将发送的完整搜索词：
+                      <bdi>{{ webQuery }}</bdi>
+                    </template>
+                    <template v-else>限定检索范围：
+                      <bdi>{{ webQueryScope }}</bdi>
+                    </template>
+                  </div>
+                  <p v-if="webTerms.trim() && !webQueryConfirmed">请确认完整搜索词，或取消本轮联网后再发送。</p>
+                  <div class="partner-web__actions">
+                    <button class="ai-workbench__button" type="button"
+                            :disabled="busy || !webQuery || webQueryConfirmed"
+                            @click="confirmWebQuery">确认本轮搜索词
+                    </button>
+                    <button v-if="webTerms" class="ai-workbench__button" type="button" :disabled="busy"
+                            @click="resetWebRequest">取消本轮联网
+                    </button>
+                  </div>
+                </div>
+              </details>
+              <p v-else-if="webCapabilityLoaded" class="partner-web__note">联网检索暂不可用，仍可使用站内资料。</p>
+              <p v-if="webConfirmationError" class="partner-web__error" role="alert">{{ webConfirmationError }}</p>
               <div class="partner-compose__tools">
                 <p :title="sourceSummary">{{ sourceSummary }}</p>
-                <button v-if="streamController" class="ai-workbench__button" type="button" @click="stopReply">
-                  停止回复
+                <button v-if="streamController || webConfirmationController" class="ai-workbench__button" type="button"
+                        @click="stopReply">
+                  {{ webConfirmationController ? '取消联网确认' : '停止回复' }}
                 </button>
                 <button v-else class="ai-workbench__button ai-workbench__button--primary" type="submit"
-                        :disabled="!draft.trim() || busy">
+                        :disabled="!draft.trim() || busy || webNeedsConfirmation">
                   {{ isRunning ? '正在回复…' : '发送问题' }}
                   <el-icon aria-hidden="true">
                     <ArrowUp/>
@@ -201,11 +237,12 @@
 <script setup>
 import HaloSelect from '@/components/HaloSelect.vue'
 import {StudyStreamError} from '@/api/modules/ai/studyEventStream'
-import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch} from 'vue'
 import {ArrowRight, ArrowUp, ChatLineRound, Clock, Operation, Setting} from '@element-plus/icons-vue'
 import {useRoute} from 'vue-router'
 import {renderAiMarkdown} from '@/utils/aiMarkdown'
 import {
+  confirmHaloStudyWeb,
   createHaloStudySession,
   deleteHaloStudySession,
   getHaloStudyCapabilities,
@@ -225,6 +262,7 @@ import {
   runResultBody,
   userGoal
 } from './agentPresentation'
+import {buildStudyWebQuery, readStudyWebConfirmationId, readStudyWebScope} from './studyWeb'
 import {useAgentSessions} from './useAgentSessions'
 import AgentSidePanel from './components/AgentSidePanel.vue'
 import AIToolHeader from './components/AIToolHeader.vue'
@@ -258,11 +296,39 @@ const useStreaming = ref(true)
 const enableRag = ref(true)
 const includeRecentPractice = ref(true)
 const includeQuestionRecommendations = ref(true)
+const includeCommunityContent = ref(false)
 const attachQuestion = ref(true)
 const attachedQuestion = computed(() => attachQuestion.value && includeQuestionRecommendations.value ? subjectContext.value : null)
 const timeRangeDays = ref(7)
 const knowledgeBaseId = ref('')
 const tracesBySession = reactive(new Map())
+const webEditorRef = ref(null)
+const webCapabilityLoaded = ref(false)
+const webQueryScope = ref('')
+const webTerms = ref('')
+const confirmedWebQuery = ref('')
+const webConfirmationError = ref('')
+const webConfirmationController = shallowRef(null)
+let pageActive = true
+
+const webQuery = computed(() => buildStudyWebQuery(webTerms.value, webQueryScope.value))
+const webQueryConfirmed = computed(() => Boolean(webQuery.value && confirmedWebQuery.value === webQuery.value))
+const webNeedsConfirmation = computed(() => Boolean(webTerms.value.trim() && !webQueryConfirmed.value))
+
+const invalidateWebConfirmation = () => {
+  confirmedWebQuery.value = ''
+  webConfirmationError.value = ''
+}
+const resetWebRequest = () => {
+  webTerms.value = ''
+  invalidateWebConfirmation()
+}
+
+watch([webTerms, draft, webQueryScope], invalidateWebConfirmation, {flush: 'sync'})
+watch(currentSessionId, () => {
+  includeCommunityContent.value = false
+  resetWebRequest()
+})
 
 const busy = computed(() => sessionBusy.value || isRunning.value)
 const messages = computed(() => currentSession.value?.messages || [])
@@ -279,6 +345,8 @@ const sourceSummary = computed(() => {
   if (includeRecentPractice.value) sources.push('练习记录')
   if (includeQuestionRecommendations.value) sources.push('题库')
   if (enableRag.value) sources.push('知识库')
+  if (includeCommunityContent.value) sources.push('站内博客、社区动态')
+  if (webQueryConfirmed.value) sources.push('本轮已确认的公开搜索词')
   return sources.length ? `按需参考：${sources.join('、')}` : '没有选用额外参考资料'
 })
 
@@ -320,9 +388,22 @@ const handleComposerKey = (event) => {
   sendMessage()
 }
 
+const preventWebFieldSubmit = (event) => {
+  if (!event.isComposing && event.keyCode !== 229) event.preventDefault()
+}
+
+const confirmWebQuery = () => {
+  if (busy.value || !webQuery.value) return
+  webConfirmationError.value = ''
+  confirmedWebQuery.value = webQuery.value
+}
+
 const sendMessage = () => ask(draft.value, false, true)
 const retryAnswer = () => ask(userGoal(messages.value[latestUserIndex.value]), true)
-const stopReply = () => streamController.value?.abort()
+const stopReply = () => {
+  webConfirmationController.value?.abort()
+  streamController.value?.abort()
+}
 
 const regenerateAnswer = (index) => {
   const question = messages.value[index - 1]
@@ -356,22 +437,62 @@ const recordTraceStep = (trace, event) => {
   trace.steps.sort((left, right) => Number(left.stepNo) - Number(right.stepNo))
 }
 
+const webTransportFailure = (error) => {
+  const status = error.response?.status
+  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT' || status === 408 || status === 504) return '联网确认超时。'
+  if (status === 429) return '联网检索额度已达上限。'
+  if (status === 403) return '没有本轮联网检索权限。'
+  return '暂时无法确认联网检索。'
+}
+
+const requestWebConfirmation = async (sessionId, query, terms) => {
+  const controller = new AbortController()
+  webConfirmationController.value = controller
+  const showFailure = (message) => {
+    if (!pageActive) return
+    webTerms.value = terms
+    webConfirmationError.value = `${message} 未开始生成回答。请重新确认搜索词，或取消本轮联网后再发送。`
+    if (webEditorRef.value) webEditorRef.value.open = true
+  }
+  try {
+    const response = await confirmHaloStudyWeb({sessionId, query}, controller.signal)
+    const id = readStudyWebConfirmationId(response)
+    if (id && !controller.signal.aborted && pageActive) return id
+    const message = typeof response?.message === 'string' ? response.message.trim().slice(0, 300) : ''
+    showFailure(controller.signal.aborted ? '已取消联网确认。' : (message || '未收到有效的联网确认。'))
+  } catch (error) {
+    showFailure(controller.signal.aborted ? '已取消联网确认。' : webTransportFailure(error))
+  } finally {
+    webConfirmationController.value = null
+  }
+  return ''
+}
+
 const ask = async (text, retry = false, consumeDraft = false) => {
   const goal = String(text || '').trim()
   if (!goal || busy.value) return
+  if (!consumeDraft) resetWebRequest()
+  if (webNeedsConfirmation.value) {
+    if (webEditorRef.value) webEditorRef.value.open = true
+    return
+  }
   if (!knowledgeIdValid.value) {
     settingsOpen.value = true
     return
   }
 
+  // This consent is for the draft being sent, never for retrying or regenerating a past turn.
+  const allowSiteContentThisTurn = consumeDraft && includeCommunityContent.value
+  const approvedWebQuery = consumeDraft && webQueryConfirmed.value ? webQuery.value : ''
+  const approvedWebTerms = webTerms.value
+  includeCommunityContent.value = false
+  invalidateWebConfirmation()
   isRunning.value = true
   let trace = null
   try {
     const session = currentSession.value || await createSession(goal)
-    if (!session) return
+    if (!session || !pageActive) return
     const sessionId = session.sessionId
-    trace = reactive({runId: '', steps: [], status: 'running'})
-    tracesBySession.set(sessionId, trace)
     const payload = {
       sessionId,
       goal,
@@ -380,20 +501,33 @@ const ask = async (text, retry = false, consumeDraft = false) => {
       enableRag: enableRag.value,
       includeRecentPractice: includeRecentPractice.value,
       includeQuestionRecommendations: includeQuestionRecommendations.value,
-      includeCommunityContent: false,
+      includeCommunityContent: allowSiteContentThisTurn,
       recommendedSubjectLimit: 5,
       timeRangeDays: timeRangeDays.value,
       enableTrace: true
     }
+    if (approvedWebQuery) {
+      const confirmationId = await requestWebConfirmation(sessionId, approvedWebQuery, approvedWebTerms)
+      if (!confirmationId || !pageActive) return
+      payload.webConfirmationId = confirmationId
+      payload.confirmedWebQuery = approvedWebQuery
+    }
 
+    trace = reactive({runId: '', steps: [], status: 'running'})
+    tracesBySession.set(sessionId, trace)
     if (retry && isAssistantMessage(messages.value.at(-1))) {
       updateLastReply('正在重新准备回答…', 'pending')
     } else {
       if (!retry) appendMessage('user', goal)
       appendMessage('assistant', '正在准备回答…', {state: 'pending'})
     }
-    if (consumeDraft) draft.value = ''
+    if (consumeDraft) {
+      draft.value = ''
+      resetWebRequest()
+      if (webEditorRef.value) webEditorRef.value.open = false
+    }
     await revealLatestTurn()
+    if (!pageActive) return
     const initialPosition = threadRef.value?.scrollTop
 
     let packet = null
@@ -430,10 +564,11 @@ const ask = async (text, retry = false, consumeDraft = false) => {
       }
     }
 
+    if (errorText && approvedWebQuery) throw new StudyStreamError(errorText)
     if (errorText) throw new Error(errorText)
     const stayAtLatest = threadRef.value?.scrollTop === initialPosition
     const answer = runResultBody(packet) || streamText
-    updateLastReply(answer, 'complete')
+    updateLastReply(answer, 'complete', packet?.structuredResult)
     trace.status = 'complete'
     if (stayAtLatest) await revealLatestTurn()
     const savedId = String(packet?.sessionId || sessionId)
@@ -444,8 +579,10 @@ const ask = async (text, retry = false, consumeDraft = false) => {
   } catch (error) {
     const stopped = error.name === 'AbortError'
     if (trace) trace.status = stopped ? 'stopped' : 'failed'
-    const failureText = error instanceof StudyStreamError ? error.message : '这次未能完成回答，可以使用原问题重试。'
-    updateLastReply(stopped ? '已停止回复，可以使用原问题重试。' : failureText, 'failed')
+    let failureText = error instanceof StudyStreamError ? error.message : '这次未能完成回答，可以使用原问题重试。'
+    if (stopped) failureText = '已停止回复，可以使用原问题重试。'
+    if (approvedWebQuery) failureText += ' 如需再次联网，请重新填写并确认搜索词。'
+    updateLastReply(failureText, 'failed')
   } finally {
     isRunning.value = false
   }
@@ -454,10 +591,14 @@ const ask = async (text, retry = false, consumeDraft = false) => {
 const loadCapabilities = async () => {
   try {
     const response = await getHaloStudyCapabilities()
+    if (!response?.success) return
     const prompts = response.data?.examplePrompts
-    if (response.success && Array.isArray(prompts) && prompts.length) quickPrompts.value = prompts
+    if (Array.isArray(prompts) && prompts.length) quickPrompts.value = prompts
+    if (response.data?.webAvailable === true) webQueryScope.value = readStudyWebScope(response.data.webQueryScope)
   } catch {
-    // 默认示例仍可用。
+    // 默认示例仍可用；未确认的联网能力按不可用处理。
+  } finally {
+    webCapabilityLoaded.value = true
   }
 }
 
@@ -468,7 +609,10 @@ onMounted(async () => {
   await revealLatestTurn()
 })
 
-onBeforeUnmount(stopReply)
+onBeforeUnmount(() => {
+  pageActive = false
+  stopReply()
+})
 </script>
 
 <style scoped>
@@ -651,12 +795,75 @@ onBeforeUnmount(stopReply)
   background: var(--internal-panel-bg-alt);
 }
 
+.partner-compose__permission {
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
 .partner-compose textarea {
   display: block;
   min-height: 48px;
   max-height: min(21dvh, 150px);
   field-sizing: content;
   resize: none;
+}
+
+.partner-web {
+  margin-top: 6px;
+  border: 1px solid var(--internal-panel-border);
+  border-radius: var(--radius-md);
+  background: var(--internal-panel-bg);
+  font-size: 13px;
+}
+
+.partner-web summary {
+  padding: 6px 9px;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.partner-web summary span {
+  margin-left: 5px;
+  color: var(--color-accent);
+  font-size: 12px;
+}
+
+.partner-web__fields {
+  display: grid;
+  gap: 5px;
+  padding: 0 9px 9px;
+  color: var(--text-2);
+}
+
+.partner-web__fields label {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.partner-web__preview {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.partner-web__preview bdi {
+  color: var(--text-1);
+}
+
+.partner-web__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.partner-web__note,
+.partner-web__error {
+  margin-top: 5px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.partner-web__error {
+  color: var(--color-error);
 }
 
 .partner-compose__tools {

@@ -23,6 +23,14 @@ export const getHaloStudyCapabilities = () => request({
     method: 'GET'
 })
 
+export const confirmHaloStudyWeb = (payload, signal) => request({
+    url: '/ai/agent/halo-study/web/confirm',
+    method: 'POST',
+    data: payload,
+    signal,
+    timeout: 10000
+})
+
 export const runHaloStudy = (payload) => request({
     url: '/ai/agent/halo-study/run',
     method: 'POST',

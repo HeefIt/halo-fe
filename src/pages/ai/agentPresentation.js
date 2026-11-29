@@ -1,3 +1,5 @@
+import {readStudyWebReference} from './studyWeb.js'
+
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 const unpack = (value) => {
@@ -154,14 +156,6 @@ export const readStudySubjectContext = (query) => {
     return resourceId ? {sourceType: 'subject', resourceId} : null
 }
 
-const inferActionPath = (label) => {
-    if (/历史|复盘/.test(label)) return '/practice-history'
-    if (/题库|选题|刷题|练习|做题/.test(label)) return '/home/questions'
-    if (/博客|文章/.test(label)) return '/blog/list'
-    if (/社区|讨论/.test(label)) return '/community'
-    return ''
-}
-
 const normalizeEvidence = (value) => readList(value).map((item, index) => {
     if (!isRecord(item)) return {label: '', value: readText(item)}
     return {
@@ -175,26 +169,64 @@ const normalizeQuestions = (value, requireSubjectId = false) => readList(value).
         return requireSubjectId ? null : {title: readText(item), type: '', reason: '', path: ''}
     }
     const rawId = item.questionId || item.subjectId || item.id
-    const id = requireSubjectId ? readStudyResourceId(rawId) : readText(rawId)
+    const id = requireSubjectId ? readStudyResourceId(rawId) : ''
     if (requireSubjectId && !id) return null
-    const practicePath = id ? `/practice/${encodeURIComponent(id)}` : ''
     return {
         title: readText(item.title || item.subjectName || item.name || item.question || item.content) || '推荐练习题',
         type: formatQuestionType(item.type ?? item.subjectType ?? item.typeName),
         reason: readText(item.reason || item.description || item.summary || item.explanation),
-        path: requireSubjectId ? practicePath : readText(item.path || item.url) || practicePath
+        path: id ? `/practice/${id}` : ''
     }
 }).filter(item => item?.title)
 
-const normalizeKnowledge = (value) => readList(value).map((item) => {
+const normalizeKnowledgeItem = (item) => {
     if (!isRecord(item)) return {title: readText(item), source: '知识库', summary: '', path: ''}
     return {
         title: readText(item.title || item.docTitle || item.name || item.sourceTitle) || '知识资料',
         source: readText(item.source || item.sourceType || item.knowledgeBaseName) || '知识库',
         summary: readText(item.summary || item.content || item.text || item.reason),
-        path: readText(item.path || item.url)
+        path: ''
     }
-}).filter(item => item.title)
+}
+
+const siteEvidenceLabels = new Map([['summary', '摘要'], ['excerpt', '正文节选']])
+
+const normalizeStudyReference = (item) => {
+    if (item.sourceType === 'web') {
+        const reference = readStudyWebReference(item)
+        if (!reference) return null
+        return {
+            title: reference.title,
+            source: reference.domain,
+            evidenceLabel: reference.evidenceLevel === 'summary' ? '搜索摘要' : '正文节选',
+            externalUrl: reference.url,
+            readAt: reference.readAt
+        }
+    }
+
+    const source = normalizeKnowledgeItem(item)
+    const isBlog = item.sourceType === 'blog'
+    const isCommunity = item.sourceType === 'community'
+    if (!isBlog && !isCommunity) return source
+
+    const id = readStudyResourceId(item.resourceId)
+    const title = typeof item.title === 'string' ? item.title.trim() : ''
+    const evidenceLabel = isBlog || item.evidenceLevel === 'excerpt' ? siteEvidenceLabels.get(item.evidenceLevel) : ''
+    const circleId = isCommunity ? readStudyResourceId(item.circleId) : ''
+    let path = ''
+    if (id && title && evidenceLabel) {
+        if (isBlog) path = `/blog/article/${id}`
+        // The authenticated detail route takes the moment ID, not its parent circle ID.
+        if (isCommunity && circleId) path = `/community/${id}`
+    }
+    return {
+        ...source,
+        title: title || source.title,
+        source: isBlog ? '站内博客' : '社区动态',
+        evidenceLabel,
+        path
+    }
+}
 
 const normalizePlan = (value) => readList(value).map((item, index) => {
     if (!isRecord(item)) return {day: index + 1, title: '', tasks: readTextList(item)}
@@ -207,14 +239,9 @@ const normalizePlan = (value) => readList(value).map((item, index) => {
 }).filter(item => item.title || item.tasks.length)
 
 const normalizeActions = (value) => readList(value).map((item) => {
-    if (!isRecord(item)) {
-        const label = readText(item)
-        return {label, path: inferActionPath(label), description: ''}
-    }
-    const label = readText(item.label || item.title || item.name || item.text)
+    if (!isRecord(item)) return {label: readText(item), description: ''}
     return {
-        label,
-        path: readText(item.path || item.url) || inferActionPath(label),
+        label: readText(item.label || item.title || item.name || item.text),
         description: readText(item.description || item.reason || item.summary)
     }
 }).filter(item => item.label)
@@ -229,7 +256,10 @@ const readStudyMessageV2 = (result) => {
         const items = block.items.filter(isRecord)
         if (block.type === 'subjects') questions.push(...normalizeQuestions(items, true))
         if (block.type === 'references') {
-            knowledge.push(...normalizeKnowledge(items).map(item => ({...item, path: ''})))
+            for (const item of items) {
+                const reference = normalizeStudyReference(item)
+                if (reference) knowledge.push(reference)
+            }
         }
         if (block.type === 'evidence') {
             for (const item of items) {
@@ -252,10 +282,15 @@ const readStudyMessageV2 = (result) => {
     }
 }
 
-export const readStudyReport = (content) => {
-    const result = readAgentResult(content)
-    if (result?.version === 2) return readStudyMessageV2(result)
-    if (!readKnownReport(result)) return null
+export const readStudyReport = (content, {allowV2 = true} = {}) => {
+    // Historical V2 turns are stored as a complete server envelope, never embedded in prose.
+    const envelope = unpack(content)
+    if (isRecord(envelope) && envelope.version === 2) {
+        if (!allowV2 || typeof envelope.text !== 'string' || !Array.isArray(envelope.blocks)) return null
+        return readStudyMessageV2(envelope)
+    }
+    const result = readKnownReport(content)
+    if (!result || result.version === 2) return null
     const diagnosis = unpack(result.diagnosis)
     const reply = readBody(result.reply)
     const overview = readBody(result.overview)
@@ -267,11 +302,18 @@ export const readStudyReport = (content) => {
         level: isRecord(diagnosis) ? readText(diagnosis.level || diagnosis.status) : '',
         evidence: normalizeEvidence(readList(result.evidence).length ? result.evidence : result.dataBasis),
         questions: normalizeQuestions(result.recommendedQuestions),
-        knowledge: normalizeKnowledge(result.citedKnowledge),
+        knowledge: readList(result.citedKnowledge).map(normalizeKnowledgeItem).filter(item => item.title),
         plan: normalizePlan(result.plan),
         actions: normalizeActions(result.nextActions),
         confidence: readText(result.confidence)
     }
+}
+
+export const readStudyAnswerReport = (message) => {
+    if (message.state === 'streaming') return null
+    if (isRecord(message.structuredResult)) return readStudyReport(message.structuredResult)
+    // A live fallback can be model text (even valid JSON); only the structured field can add cards.
+    return readStudyReport(messageBody(message), {allowV2: message.state == null})
 }
 
 export const summarizeTraceObservation = (observation) => {

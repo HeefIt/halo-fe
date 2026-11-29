@@ -29,7 +29,10 @@
 </template>
 
 <script setup>
-const outcomes = new Map([['ok', '完成'], ['empty', '查询成功，无匹配记录'], ['forbidden', '未授权'], ['invalid', '参数无效'], ['unavailable', '数据源不可用']])
+const outcomes = new Map([
+  ['ok', '完成'], ['empty', '查询成功，无匹配记录'], ['forbidden', '未授权'], ['invalid', '参数无效'],
+  ['unavailable', '数据源不可用'], ['timeout', '检索超时'], ['quota', '联网检索额度已达上限']
+])
 
 defineProps({trace: {type: Object, default: null}})
 

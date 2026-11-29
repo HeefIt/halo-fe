@@ -73,10 +73,7 @@
           <h3>下一步行动</h3>
           <ul class="study-actions">
             <li v-for="(item, index) in report.actions" :key="index">
-              <AgentReportLink :path="item.path">
-                {{ item.label }}
-                <template #fallback><strong>{{ item.label }}</strong></template>
-              </AgentReportLink>
+              <strong>{{ item.label }}</strong>
               <p v-if="item.description">{{ item.description }}</p>
             </li>
           </ul>
@@ -86,11 +83,18 @@
           <summary>知识来源 <span>{{ report.knowledge.length }} 条</span></summary>
           <ul>
             <li v-for="(item, index) in report.knowledge" :key="index">
-              <AgentReportLink :path="item.path">
+              <a v-if="item.externalUrl" :href="item.externalUrl" target="_blank" rel="noopener noreferrer"
+                 :aria-label="`${item.title}（在新标签页打开）`">{{ item.title }}</a>
+              <AgentReportLink v-else :path="item.path">
                 {{ item.title }}
                 <template #fallback><strong>{{ item.title }}</strong></template>
               </AgentReportLink>
               <span class="study-sources__origin">{{ item.source }}</span>
+              <span v-if="item.evidenceLabel" class="study-sources__origin">{{ item.evidenceLabel }}</span>
+              <span v-if="item.readAt" class="study-sources__origin">
+                {{ item.evidenceLabel === '搜索摘要' ? '检索于' : '读取于' }}
+                <time :datetime="item.readAt">{{ displayReadAt(item.readAt) }}</time>
+              </span>
               <p v-if="item.summary">{{ item.summary }}</p>
             </li>
           </ul>
@@ -114,7 +118,7 @@
 import {computed} from 'vue'
 import {ArrowRight} from '@element-plus/icons-vue'
 import {renderAiMarkdown} from '@/utils/aiMarkdown'
-import {messageBody, readStudyReport} from '../agentPresentation'
+import {messageBody, readStudyAnswerReport} from '../agentPresentation'
 import AgentReportLink from './AgentReportLink.vue'
 import AIMessageActions from './AIMessageActions.vue'
 
@@ -129,14 +133,10 @@ const props = defineProps({
 defineEmits(['regenerate', 'retry'])
 
 const body = computed(() => messageBody(props.message))
-const report = computed(() => {
-  if (props.message.state === 'streaming') return null
-  return readStudyReport(props.message.structuredResult ?? body.value)
-})
+const report = computed(() => readStudyAnswerReport(props.message))
 const reply = computed(() => report.value ? report.value.reply : body.value)
-const replyHtml = computed(() => renderAiMarkdown(reply.value, {
-  textOnly: report.value?.version === 2 || props.message.state === 'streaming'
-}))
+const replyHtml = computed(() => renderAiMarkdown(reply.value, {textOnly: true}))
+const displayReadAt = value => `${value.slice(0, 19).replace('T', ' ')} UTC`
 const hasContent = computed(() => {
   if (!report.value) return Boolean(body.value.trim())
   const {reply, summary, evidence, questions, plan, actions, knowledge} = report.value
@@ -272,7 +272,6 @@ const hasContent = computed(() => {
   padding-left: 1.2em;
 }
 
-.study-actions a,
 .study-sources a {
   color: var(--color-accent);
   text-decoration: underline;

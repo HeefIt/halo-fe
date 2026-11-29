@@ -159,9 +159,9 @@ export const useAgentSessions = (name, api) => {
         currentSession.value?.messages.push({role, content, timestamp: new Date().toISOString(), ...extra})
     }
 
-    const updateLastReply = (content, state) => {
+    const updateLastReply = (content, state, structuredResult) => {
         const message = currentSession.value?.messages.at(-1)
-        if (isAssistantMessage(message)) Object.assign(message, {content, state})
+        if (isAssistantMessage(message)) Object.assign(message, {content, state, structuredResult})
     }
 
     const syncAfterRun = async (sessionId) => {
