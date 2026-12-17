@@ -812,9 +812,7 @@ onMounted(async () => {
 }
 
 .community-main {
-  width: min(1320px, calc(100% - 48px));
-  margin: 0 auto;
-  padding: 34px 0 72px;
+  padding: 34px var(--page-gutter) 72px;
 }
 
 .community-hero {
@@ -1972,10 +1970,6 @@ textarea:focus-visible {
     gap: 18px;
   }
 
-  .community-main {
-    width: min(100% - 32px, 1120px);
-  }
-
   .hero-stats {
     gap: 12px;
   }
@@ -2015,7 +2009,6 @@ textarea:focus-visible {
 
 @media (max-width: 720px) {
   .community-main {
-    width: min(100% - 24px, 640px);
     padding-top: 22px;
     padding-bottom: 48px;
   }
@@ -2246,7 +2239,6 @@ textarea:focus-visible {
 
 /* Second pass: forum-first hierarchy. The center feed carries the page; side rails stay quiet. */
 .community-main {
-  width: min(1400px, calc(100% - 64px));
   padding-top: 30px;
 }
 
@@ -2528,11 +2520,6 @@ textarea:focus-visible {
 }
 
 @media (max-width: 720px) {
-  .community-main {
-    width: min(100% - 24px, 640px);
-    padding-top: 22px;
-  }
-
   .circle-rail {
     padding-right: 0;
     border-right: 0;

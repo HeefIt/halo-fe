@@ -952,13 +952,12 @@ provide('getSubjectTypeLabel', getSubjectTypeLabel)
 }
 
 .main-content {
-  padding: 94px 20px 36px;
+  padding: 94px var(--page-gutter) 36px;
 }
 
 .container {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 0 20px;
+  max-width: none;
+  padding: 0;
 }
 
 .question-workbar {
@@ -1260,11 +1259,8 @@ provide('getSubjectTypeLabel', getSubjectTypeLabel)
 
 @media (max-width: 1080px) {
   .main-content {
-    padding: 94px 16px 28px;
-  }
-
-  .container {
-    padding: 0 16px;
+    /* 预留底部空间，避免悬浮的随机开练按钮遮挡分页。 */
+    padding-bottom: 80px;
   }
 
   .question-workbar {

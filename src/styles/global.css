@@ -323,6 +323,7 @@ body {
 }
 
 .app-shell--internal {
+    --page-gutter: clamp(12px, 2vw, 32px);
     background: var(--app-bg);
     color: var(--color-text);
 }

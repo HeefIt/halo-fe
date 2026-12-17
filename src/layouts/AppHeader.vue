@@ -281,10 +281,9 @@ onUnmounted(() => {
 }
 
 .header-inner {
-  max-width: 1440px;
+  width: 100%;
   height: 100%;
-  margin: 0 auto;
-  padding: 0 24px;
+  padding-inline: var(--page-gutter);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -596,11 +595,17 @@ onUnmounted(() => {
   }
 }
 
-@media (max-width: 992px) {
+@media (max-width: 1080px) {
   .header-inner {
-    padding: 0 16px;
+    gap: 12px;
   }
 
+  .nav-item {
+    padding-inline: 10px;
+  }
+}
+
+@media (max-width: 992px) {
   .btn-admin {
     display: none;
   }
@@ -609,14 +614,6 @@ onUnmounted(() => {
 @media (max-width: 768px) {
   .logo-meta {
     display: none;
-  }
-
-  .header-inner {
-    gap: 12px;
-  }
-
-  .nav-item {
-    padding: 0 10px;
   }
 }
 </style>

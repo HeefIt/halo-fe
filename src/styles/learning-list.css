@@ -17,10 +17,9 @@
 }
 
 .learning-workspace {
-    width: min(100%, 1280px);
+    width: 100%;
     min-width: 0;
-    margin-inline: auto;
-    padding: 96px 24px 40px;
+    padding: 96px var(--page-gutter) 40px;
     color: var(--learning-ink);
     font-size: 14px;
     line-height: 1.5;
@@ -239,7 +238,7 @@ button.learning-control {
 
 @media (max-width: 768px) {
     .learning-workspace {
-        padding: 88px 16px 24px;
+        padding-block: 88px 24px;
     }
 
     .learning-page {
@@ -248,10 +247,6 @@ button.learning-control {
 }
 
 @media (max-width: 560px) {
-    .learning-workspace {
-        padding-inline: 12px;
-    }
-
     .learning-page {
         --learning-gutter: 12px;
     }

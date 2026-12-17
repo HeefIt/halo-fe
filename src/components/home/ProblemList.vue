@@ -419,6 +419,39 @@ function buildProblemNote(problem) {
 }
 
 @media (max-width: 768px) {
+  .pagination-wrapper :deep(.el-pagination) {
+    --el-pagination-item-gap: 0px;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 10px;
+  }
+
+  .pagination-wrapper :deep(.el-pagination__total),
+  .pagination-wrapper :deep(.el-pagination__sizes) {
+    flex-basis: 50%;
+    padding-inline: 6px;
+  }
+
+  .pagination-wrapper :deep(.el-pagination__total) {
+    text-align: right;
+  }
+
+  .pagination-wrapper :deep(.el-pagination__jump) {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+
+  .pagination-wrapper :deep(.el-pager) {
+    max-width: calc(100% - 68px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .pagination-wrapper :deep(.el-pager li) {
+    min-width: min(34px, 8.5vw);
+  }
+
   .problem-row {
     grid-template-columns: 1fr;
     gap: 10px;
